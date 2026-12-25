@@ -3,12 +3,14 @@ Push-Location (Split-Path -Parent $PSScriptRoot)
 try{
  $folder=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('R18UI-'+[guid]::NewGuid().ToString('N')))
  Copy-Item .\Release\1.3.0\Revived.Connect.exe $folder.FullName
- $cfg=Get-Content .\Release\1.3.0\Revived.json -Raw | ConvertFrom-Json
+ $cfg=Get-Content .\Client\Revived.json -Raw | ConvertFrom-Json
  $port=Get-Random -Minimum 22000 -Maximum 46000
+ $cfg.httpPort=$port
+ $cfg.webApi="http://127.0.0.1:$port/api/web/v1"
+ $cfg.news="http://127.0.0.1:$port/api/web/v1/changelog"
+ $cfg.launcherVersion="http://127.0.0.1:$port/api/web/v1/launcher"
  $cfg.community="http://127.0.0.1:$port/api/community/v1"
- $cfg.news="http://127.0.0.1:$port/api/editor/public/news"
  $cfg.manifest="http://127.0.0.1:$port/dlc/patch_manifest.json"
- $cfg.launcherVersion="http://127.0.0.1:$port/api/launcher/version"
  Copy-Item Docs -Destination $folder.FullName -Recurse
  $fixture=Join-Path $folder.FullName 'Docs\preview-server.cjs'
  (Get-Content $fixture -Raw).Replace('const port=',"routes.set('/dlc/patch_manifest.json','patch_manifest');const port=") | Set-Content $fixture

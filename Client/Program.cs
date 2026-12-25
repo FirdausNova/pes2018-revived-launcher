@@ -266,6 +266,7 @@ internal partial class Shell: Form {
         finally{Close();}
     }
     async Task<byte[]> FetchAssetPng(string key){
+        if(!cfg.HasCommunity)return null;
         using var cts=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         cts.CancelAfter(4000);
         using var res=await Network.Http.GetAsync(cfg.community.TrimEnd('/')+"/"+key,HttpCompletionOption.ResponseHeadersRead,cts.Token).ConfigureAwait(false);
@@ -282,7 +283,7 @@ internal partial class Shell: Form {
     void Notify(string txt)=>Send("message",txt);
     bool Found=>!string.IsNullOrEmpty(folder)&&File.Exists(Path.Combine(folder,"PES2018.exe"));
     void Game(){
-        Send("game",new{folder,found=Found,strict=cfg.requireCatalogForOnline,ip=cfg.server,port=cfg.httpPort,gate=cfg.gatePort,stun=cfg.stunPort,relay=cfg.relayPort,backup=Network.HasBackup()});
+        Send("game",new{folder,found=Found,strict=cfg.requireCatalogForOnline,community=cfg.HasCommunity,ip=cfg.server,port=cfg.httpPort,gate=cfg.gatePort,stun=cfg.stunPort,relay=cfg.relayPort,backup=Network.HasBackup()});
     }
     void Packages()=>Send("packages",patches.List(folder));
     bool PickGame(){
@@ -300,13 +301,20 @@ internal partial class Shell: Form {
         try{ Game();Send("status",await Task.Run(()=>Network.Probe(cfg))); }
         finally {testing=false;Send("checking",false);}
     }
+    static readonly string[] CommunityFeedKeys={"lobbies","live","results","rankings","leaderboards","competitions","pvp","vscom"};
     async Task Feeds(){
         if(fetching)return;
         fetching=true;
         try {
+            if(!cfg.HasCommunity)
+                foreach(var key in CommunityFeedKeys)Send("feed",new{name=key,items=(object)null});
             var feeds=cfg.Endpoints().Select(async pair=>{
                 object result=null;
-                try{result=await Network.ReadFeed(pair.Value,lifetime.Token);}catch{}
+                try{
+                    result=pair.Key=="status"?await WebApi.ReadStatusFeed(pair.Value,lifetime.Token)
+                        :pair.Key=="news"?await WebApi.ReadChangelogFeed(pair.Value,lifetime.Token)
+                        :await Network.ReadFeed(pair.Value,lifetime.Token);
+                }catch{}
                 Send("feed",new{name=pair.Key,items=result});
             });
             await Task.WhenAll(feeds);

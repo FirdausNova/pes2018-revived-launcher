@@ -28,25 +28,40 @@ static partial class Suite {
         using var stream=peer.GetStream();
         using var input=new StreamReader(stream);
         var request=await input.ReadLineAsync();if(request==null)continue;
-        string url=request.Split(' ')[1];
-        while(!string.IsNullOrEmpty(await input.ReadLineAsync())){}
-        bool ok=routes.TryGetValue(url,out var file);file=file??B("{}");
-        var head=B("HTTP/1.1 "+(ok?"200 OK":"404 Not Found")+"\r\nContent-Length: "+file.Length+"\r\nConnection: close\r\n\r\n");
+        var parts=request.Split(' ');
+        string method=parts[0],url=parts[1],hdr;int len=0;
+        while(!string.IsNullOrEmpty(hdr=await input.ReadLineAsync()))
+            if(hdr.StartsWith("Content-Length:",StringComparison.OrdinalIgnoreCase))int.TryParse(hdr.Split(':')[1].Trim(),out len);
+        if(len>0){var bodyChars=new char[len];await input.ReadBlockAsync(bodyChars,0,len);}
+        string key=routes.ContainsKey(method+" "+url)?method+" "+url:url;
+        bool ok=routes.TryGetValue(key,out var file);
+        string statusLine="200 OK";
+        if(!ok){statusLine="404 Not Found";file=B("{}");}
+        else if(file.Length>=4&&file[0]==(byte)'!'&&file[1]==(byte)'5'&&file[2]==(byte)'0'&&file[3]==(byte)'3'){statusLine="503 Service Unavailable";file=file.Skip(4).ToArray();}
+        else if(file.Length>=4&&file[0]==(byte)'!'&&file[1]==(byte)'4'&&file[2]==(byte)'0'&&file[3]==(byte)'3'){statusLine="403 Forbidden";file=file.Skip(4).ToArray();}
+        var head=B("HTTP/1.1 "+statusLine+"\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: "+file.Length+"\r\nConnection: close\r\n\r\n");
         await stream.WriteAsync(head,0,head.Length);await stream.WriteAsync(file,0,file.Length);
     }
  }
  static async Task Test(){
     var c=Config.Load();
+    Check(c.httpPort==8080&&!c.HasCommunity&&c.webApi.Contains(":8080/api/web/v1")&&c.launcherVersion.Contains(":8080/api/web/v1/launcher")&&c.news.Contains(":8080/api/web/v1/changelog")&&c.manifest.Contains(":8080/dlc/patch_manifest.json"),"Default config uses port 8080, /api/web/v1, and disables community");
+    Check(c.Endpoints().Keys.SequenceEqual(new[]{"status","news"}),"Disabled community does not request /api/community/v1/*");
     var server=new TcpListener(IPAddress.Loopback,0);server.Start();
     using var stun=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
     var gate=new TcpListener(IPAddress.Loopback,0);gate.Start();
     c.server="127.0.0.1";c.gatePort=((IPEndPoint)gate.LocalEndpoint).Port;
     c.httpPort=((IPEndPoint)server.LocalEndpoint).Port;c.stunPort=((IPEndPoint)stun.Client.LocalEndPoint).Port;
     string baseUrl="http://127.0.0.1:"+c.httpPort;
-    c.news=baseUrl+"/news";c.community=baseUrl+"/api/community/v1";c.manifest=baseUrl+"/dlc/patch_manifest.json";
+    c.webApi=baseUrl+"/api/web/v1";c.news=baseUrl+"/api/web/v1/changelog";c.launcherVersion=baseUrl+"/api/web/v1/launcher";
+    c.community=baseUrl+"/api/community/v1";c.manifest=baseUrl+"/dlc/patch_manifest.json";
     var files=new Dictionary<string,byte[]>();
-    foreach(var e in c.Endpoints().Values.Append(c.Health)){
-        string path=new Uri(e).AbsolutePath;
+    files["/health"]=File.ReadAllBytes("../Docs/examples/health.json");
+    files["/api/web/v1/status"]=File.ReadAllBytes("../Docs/examples/status.json");
+    files["/api/web/v1/changelog"]=File.ReadAllBytes("../Docs/examples/changelog.json");
+    foreach(var e in c.Endpoints()){
+        if(e.Key=="status"||e.Key=="news")continue;
+        string path=new Uri(e.Value).AbsolutePath;
         files[path]=File.ReadAllBytes("../Docs/examples"+path.Replace("/api/community/v1","")+".json");
     }
     var packs=new List<Pack>();
@@ -64,10 +79,17 @@ static partial class Suite {
     });
     var state=await Network.Probe(c);
     Check(state.online&&state.stun&&state.gate,"Local health, Gate and STUN");
-    foreach(var e in c.Endpoints())Check((await Network.ReadFeed(e.Value,CancellationToken.None)).Length>0,e.Key);
-    files["/news"]=B("{\"items\":[]}");
-    Check((await Network.ReadFeed(c.news,CancellationToken.None)).Length==0,"empty feed");
-    Console.WriteLine("Passed: local health, TCP, STUN, 10 community feeds and empty response");
+    var stFeed=await WebApi.ReadStatusFeed(c.webApi+"/status",CancellationToken.None);
+    Check(stFeed.Length==1&&(int)((Dictionary<string,object>)stFeed[0])["onlinePlayers"]==84,"Wrapped /api/web/v1/status");
+    var newsFeed=await WebApi.ReadChangelogFeed(c.news,CancellationToken.None);
+    Check(newsFeed.Length==2,"Wrapped /api/web/v1/changelog");
+    files["/api/web/v1/changelog"]=B("{\"ok\":true,\"items\":[],\"announcements\":[]}");
+    Check((await WebApi.ReadChangelogFeed(c.news,CancellationToken.None)).Length==0,"Empty changelog");
+    foreach(var e in c.Endpoints()){
+        if(e.Key=="status"||e.Key=="news")continue;
+        Check((await Network.ReadFeed(e.Value,CancellationToken.None)).Length>0,e.Key);
+    }
+    Console.WriteLine("Passed: local health, TCP, STUN, /api/web/v1 status/changelog, and optional community feeds");
     string game=AppDomain.CurrentDomain.BaseDirectory,dir=Path.Combine(game,"download");
     Directory.CreateDirectory(dir);
     File.Copy(Path.Combine(game,"Suite.exe"),Path.Combine(game,"PES2018.exe"));

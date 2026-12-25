@@ -36,6 +36,7 @@ Cek lagi|Retry|Reintentar|Tentar de novo|Опитай пак|إعادة المح
 Server offline|Server offline|Servidor sin conexión|Servidor offline|Сървърът е офлайн|الخادم غير متصل
 Memuat…|Loading…|Cargando…|Carregando…|Зареждане…|جاري التحميل…
 Data belum tersedia|Data unavailable|Datos no disponibles|Dados indisponíveis|Няма достъп до данни|البيانات غير متوفرة
+Belum tersedia|Not available yet|Aún no disponible|Ainda não disponível|Все още не е налично|غير متوفر بعد
 Belum ada data|No entries|Sin datos|Sem dados|Няма записи|لا توجد بيانات
 Belum ada berita|No news yet|Sin noticias|Sem notícias|Няма новини|لا توجد أخبار
 Pemain online|Online players|Jugadores en línea|Jogadores online|Играчи онлайн|لاعبون متصلون

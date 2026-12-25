@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Revived {
+internal sealed class HttpStatusException:IOException {
+    internal readonly HttpStatusCode StatusCode;
+    internal readonly string ErrorCode;
+    internal readonly string ErrorMessage;
+    internal HttpStatusException(HttpStatusCode status,string code="",string message="")
+        :base(string.IsNullOrWhiteSpace(message)?"HTTP "+(int)status:message){
+        StatusCode=status;ErrorCode=code??"";ErrorMessage=message??"";
+    }
+}
+internal static class WebApi {
+    static async Task<(HttpStatusCode status,string body)> SendAsync(HttpRequestMessage req,CancellationToken token,int seconds){
+        using var c=CancellationTokenSource.CreateLinkedTokenSource(token);
+        c.CancelAfter(seconds*1000);
+        using var res=await Network.Http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,c.Token).ConfigureAwait(false);
+        using var stream=await res.Content.ReadAsStreamAsync().ConfigureAwait(false);
+        using var reg=c.Token.Register(stream.Dispose);
+        using var mem=new MemoryStream();
+        byte[] buf=new byte[16384];int n;
+        while((n=await stream.ReadAsync(buf,0,buf.Length,c.Token).ConfigureAwait(false))>0){
+            if(mem.Length+n>1048576)throw new InvalidDataException("JSON melebihi 1 MiB.");
+            mem.Write(buf,0,n);
+        }
+        return (res.StatusCode,new UTF8Encoding(false,true).GetString(mem.ToArray()).TrimStart('\uFEFF'));
+    }
+
+    static (string code,string message) ParseError(string body){
+        try{
+            var doc=Program.Json.DeserializeObject(body) as Dictionary<string,object>;
+            if(doc!=null&&doc.TryGetValue("error",out object errObj)&&errObj is Dictionary<string,object> err){
+                string code=err.TryGetValue("code",out object c)?Convert.ToString(c,CultureInfo.InvariantCulture):"";
+                string msg=err.TryGetValue("message",out object m)?Convert.ToString(m,CultureInfo.InvariantCulture):"";
+                return (code??"",msg??"");
+            }
+        }catch{}
+        return ("","");
+    }
+
+    internal static Dictionary<string,object> UnwrapOk(string raw){
+        var doc=Program.Json.DeserializeObject(raw) as Dictionary<string,object>;
+        if(doc==null||!doc.TryGetValue("ok",out object okObj)||!(okObj is bool ok)||!ok)
+            throw new InvalidDataException("Respons API tidak valid.");
+        return doc;
+    }
+
+    internal static async Task<Dictionary<string,object>> GetEnvelope(string url,CancellationToken token,int seconds=6){
+        using var req=new HttpRequestMessage(HttpMethod.Get,url);
+        var (status,body)=await SendAsync(req,token,seconds).ConfigureAwait(false);
+        if(status!=HttpStatusCode.OK){
+            var (code,msg)=ParseError(body);
+            throw new HttpStatusException(status,code,msg);
+        }
+        return UnwrapOk(body);
+    }
+
+    internal static ReleaseInfo ParseLauncherRelease(string raw){
+        var doc=UnwrapOk(raw);
+        if(!doc.TryGetValue("release",out object relObj)||!(relObj is Dictionary<string,object>))
+            throw new InvalidDataException("Metadata rilis tidak ditemukan.");
+        var info=Program.Json.Deserialize<ReleaseInfo>(Program.Json.Serialize(relObj));
+        if(info==null)throw new InvalidDataException("Metadata rilis tidak valid.");
+        info.Validate();
+        return info;
+    }
+
+    internal static async Task<ReleaseInfo> ReadLauncherRelease(string url,CancellationToken token,int seconds=5){
+        using var req=new HttpRequestMessage(HttpMethod.Get,url);
+        var (status,body)=await SendAsync(req,token,seconds).ConfigureAwait(false);
+        if(status!=HttpStatusCode.OK){
+            var (code,msg)=ParseError(body);
+            throw new HttpStatusException(status,code,msg);
+        }
+        return ParseLauncherRelease(body);
+    }
+
+    internal static async Task<object[]> ReadStatusFeed(string url,CancellationToken token){
+        var doc=await GetEnvelope(url,token,6).ConfigureAwait(false);
+        string state=doc.TryGetValue("status",out object st)?Convert.ToString(st,CultureInfo.InvariantCulture):"";
+        if(state!="online"&&state!="maintenance"&&state!="offline")return null;
+        var counts=doc.TryGetValue("counts",out object cntObj)?cntObj as Dictionary<string,object>:null;
+        var entry=new Dictionary<string,object>{
+            {"state",state},
+            {"checkedAt",doc.TryGetValue("checked_at",out object ca)?ca:null},
+            {"onlinePlayers",ReadIntOrNull(counts,"online_players")},
+            {"activeLobbies",ReadIntOrNull(counts,"active_lobbies")},
+            {"liveMatches",ReadIntOrNull(counts,"live_matches")},
+            {"divisionsPlayers",null}
+        };
+        return new object[]{entry};
+    }
+
+    internal static async Task<object[]> ReadChangelogFeed(string url,CancellationToken token){
+        using var req=new HttpRequestMessage(HttpMethod.Get,url);
+        var (status,body)=await SendAsync(req,token,6).ConfigureAwait(false);
+        if(status!=HttpStatusCode.OK){
+            var (code,msg)=ParseError(body);
+            throw new HttpStatusException(status,code,msg);
+        }
+        var doc=Program.Json.DeserializeObject(body) as Dictionary<string,object>;
+        if(doc==null)return null;
+        if(doc.TryGetValue("ok",out object okObj)&&okObj is bool ok){
+            if(!ok)return null;
+            var list=new List<object>();
+            if(doc.TryGetValue("announcements",out object annObj)&&annObj is object[] anns){
+                foreach(var row in anns.OfType<Dictionary<string,object>>()){
+                    string title=ReadStr(row,"title");
+                    if(title.Length==0)continue;
+                    list.Add(new Dictionary<string,object>{
+                        {"id",ReadStr(row,"id")},
+                        {"category","announcement"},
+                        {"title",title},
+                        {"body",ReadStr(row,"body")},
+                        {"at",row.TryGetValue("published_at",out object pa)?pa:null},
+                        {"priority",2}
+                    });
+                }
+            }
+            if(doc.TryGetValue("items",out object itemsObj)&&itemsObj is object[] items){
+                foreach(var row in items.OfType<Dictionary<string,object>>()){
+                    string comp=ReadStr(row,"component");
+                    string ver=ReadStr(row,"version");
+                    string title=(comp+" "+ver).Trim();
+                    if(title.Length==0)title=ReadStr(row,"id");
+                    var entries=row.TryGetValue("entries",out object eObj)&&eObj is object[] arr
+                        ?string.Join("\n",arr.Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture)).Where(x=>!string.IsNullOrWhiteSpace(x)))
+                        :"";
+                    if(title.Length==0)continue;
+                    list.Add(new Dictionary<string,object>{
+                        {"id",ReadStr(row,"id")},
+                        {"category",comp.Length>0?comp:"release"},
+                        {"title",title},
+                        {"body",entries},
+                        {"at",row.TryGetValue("published_at",out object pa)?pa:null},
+                        {"priority",1}
+                    });
+                }
+            }
+            return list.Take(500).ToArray();
+        }
+        if(doc.TryGetValue("items",out object legacy)&&legacy is object[] legacyList&&legacyList.All(x=>x is Dictionary<string,object>))
+            return legacyList.Take(500).ToArray();
+        return null;
+    }
+
+    static string ReadStr(Dictionary<string,object> d,string key)=>
+        d!=null&&d.TryGetValue(key,out object v)&&v!=null?Convert.ToString(v,CultureInfo.InvariantCulture).Trim():"";
+
+    static object ReadIntOrNull(Dictionary<string,object> d,string key){
+        if(d==null||!d.TryGetValue(key,out object v)||v==null)return null;
+        try{return Convert.ToInt32(v,CultureInfo.InvariantCulture);}catch{return null;}
+    }
+}
+}

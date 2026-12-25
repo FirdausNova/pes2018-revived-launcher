@@ -53,8 +53,7 @@ internal sealed class PolicyCache {
         var key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(url))).Replace("-","");
         string path=Path.Combine(dir,"version-"+key+".json");
         try{
-            var info=Program.Json.Deserialize<ReleaseInfo>(await Network.ReadJson(url,token,5));
-            info.Validate();
+            var info=await WebApi.ReadLauncherRelease(url,token,5).ConfigureAwait(false);
             var c=new PolicyCache{checkedUtc=DateTime.UtcNow.Ticks,release=info,endpoint=url};
             try{PatchManager.Atomic(path,Encoding.UTF8.GetBytes(Program.Json.Serialize(c)));}catch(IOException){}
             return c;

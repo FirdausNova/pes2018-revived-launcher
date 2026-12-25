@@ -9,6 +9,7 @@ try{
  $rsa.ToXmlString($false) | Set-Content Publisher.xml -NoNewline -Encoding utf8
  Copy-Item (Join-Path $client 'ReleaseUpdate.cs') .
  Copy-Item (Join-Path $client 'Network.cs') .
+ Copy-Item (Join-Path $client 'WebApi.cs') .
  Copy-Item (Join-Path $client 'HostsBackend.ps1') .
  @'
 using System;

@@ -14,11 +14,12 @@ using System.Threading.Tasks;
 
 namespace Revived {
 internal sealed class Config {
-    public string server{get;set;} public string portal{get;set;} public string community{get;set;} public string news{get;set;} public string manifest{get;set;}
+    public string server{get;set;} public string portal{get;set;} public string webApi{get;set;} public string community{get;set;} public string news{get;set;} public string manifest{get;set;}
     public int gatePort{get;set;} public int httpPort{get;set;} public int stunPort{get;set;} public int relayPort{get;set;}
     public string launcherVersion{get;set;}
     public string[] externalHosts{get;set;}
     public bool requireCatalogForOnline{get;set;}
+    public bool HasCommunity=>!string.IsNullOrWhiteSpace(community);
     public string Health=>"http://"+server+":"+httpPort+"/health";
     public static Config Load(){
         var path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Revived.json");
@@ -27,16 +28,26 @@ internal sealed class Config {
             ip.GetAddressBytes()[0]==0||ip.GetAddressBytes()[0]>=224||
             new[]{c.gatePort,c.httpPort,c.stunPort,c.relayPort}.Any(n=>n<1||n>65535))
             throw new InvalidDataException("Alamat atau port di Revived.json tidak valid.");
-        if(string.IsNullOrWhiteSpace(c.launcherVersion))c.launcherVersion="http://"+c.server+":"+c.httpPort+"/api/launcher/version";
-        foreach(string addr in new[]{c.portal,c.community,c.news,c.manifest,c.launcherVersion})
+        if(string.IsNullOrWhiteSpace(c.webApi))c.webApi="http://"+c.server+":"+c.httpPort+"/api/web/v1";
+        if(string.IsNullOrWhiteSpace(c.launcherVersion))c.launcherVersion=c.webApi.TrimEnd('/')+"/launcher";
+        if(string.IsNullOrWhiteSpace(c.news))c.news=c.webApi.TrimEnd('/')+"/changelog";
+        if(string.IsNullOrWhiteSpace(c.manifest))c.manifest="http://"+c.server+":"+c.httpPort+"/dlc/patch_manifest.json";
+        var urls=new List<string>{c.portal,c.webApi,c.news,c.manifest,c.launcherVersion};
+        if(c.HasCommunity)urls.Add(c.community);
+        foreach(string addr in urls)
             if(!Uri.TryCreate(addr,UriKind.Absolute,out var u)||(u.Scheme!="http"&&u.Scheme!="https")||u.UserInfo!=""||u.Fragment!="")
                 throw new InvalidDataException("Periksa URL di Revived.json.");
         return c;
     }
     public Dictionary<string,string> Endpoints(){
-        var map=new Dictionary<string,string>{{"news",news}};
-        foreach(var key in "status lobbies live results rankings leaderboards competitions".Split(' '))map[key]=community.TrimEnd('/')+"/"+key;
-        foreach(var key in new[]{"pvp","vscom"})map[key]=community.TrimEnd('/')+"/myclub/"+key;
+        var map=new Dictionary<string,string>{
+            {"status",webApi.TrimEnd('/')+"/status"},
+            {"news",news}
+        };
+        if(HasCommunity){
+            foreach(var key in "lobbies live results rankings leaderboards competitions".Split(' '))map[key]=community.TrimEnd('/')+"/"+key;
+            foreach(var key in new[]{"pvp","vscom"})map[key]=community.TrimEnd('/')+"/myclub/"+key;
+        }
         return map;
     }
 }

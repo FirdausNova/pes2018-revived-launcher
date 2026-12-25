@@ -13,7 +13,7 @@ static partial class Suite {
  static async Task TestV13(string game,Config cfg){
     var h=new TcpListener(IPAddress.Loopback,0);h.Start();
     var url="http://127.0.0.1:"+((IPEndPoint)h.LocalEndpoint).Port;
-    cfg.manifest=url+"/catalog";cfg.launcherVersion=url+"/version";
+    cfg.manifest=url+"/catalog";cfg.launcherVersion=url+"/api/web/v1/launcher";
     byte[] body=B("CPK 123456789abc");int from=body.Length*3/4;
     var pack=new Pack{name="resume.cpk",sha256=Sum(body),size=body.Length,url="/source",mirrors=new[]{"/backup"},requires=Array.Empty<string>()};
     var requests=new List<string>();
@@ -30,7 +30,11 @@ static partial class Suite {
        requests.Add(path+range);
        byte[] chunk=body;string status="200 OK",extra="";
        if(path=="/catalog")chunk=B(Program.Json.Serialize(catalog));
-       else if(path=="/version")chunk=B(mode=="invalid"?"{}":"{\"minimum_version\":\"1.2.9\",\"latest_version\":\"1.3.0\"}");
+       else if(path.StartsWith("/api/web/v1/launcher")){
+          if(mode=="503"){status="503 Service Unavailable";chunk=B("{\"ok\":false,\"error\":{\"code\":\"LAUNCHER_META_UNAVAILABLE\",\"message\":\"Unavailable\"}}");}
+          else if(mode=="invalid"){chunk=B("{}");}
+          else{chunk=B("{\"ok\":true,\"release\":{\"minimum_version\":\"1.2.9\",\"latest_version\":\"1.3.0\"},\"patch_catalog\":{\"available\":false,\"package_count\":0}}");}
+       }
        else if(path=="/source"&&range!=""&&mode=="416"){chunk=Array.Empty<byte>();status="416 Range Not Satisfiable";}
        else if(path=="/backup"&&range!=""&&mode!="full"){
           status="206 Partial Content";chunk=body.Skip(from).ToArray();
@@ -70,9 +74,13 @@ static partial class Suite {
     Check(pc!=null&&!pc.release.Mandatory&&!pc.release.Newer&&!pc.Cached,"Version response");
     pc.checkedUtc=instant.Ticks;
     Check(pc.Fresh(cfg.launcherVersion,instant.AddMinutes(1439))&&!pc.Fresh(cfg.launcherVersion,instant.AddHours(24))&&!pc.Fresh("x",instant),"24h cache");
+    mode="503";var stale503=await PolicyCache.Load(cfg.launcherVersion,game,token);
+    Check(stale503!=null&&stale503.Cached,"503 falls back to fresh 24h cache");
+    Check(await PolicyCache.Load(cfg.launcherVersion+"?uncached=1",game,token)==null,"503 without cache returns null (blocks online play)");
     mode="invalid";var stale=await PolicyCache.Load(cfg.launcherVersion,game,token);
     Check(stale!=null&&stale.Cached,"Policy fallback");
     Check(await PolicyCache.Load(cfg.launcherVersion+"-other",game,token)==null,"No cross endpoint cache");
+    Check(await PolicyCache.Load("http://127.0.0.1:1/api/web/v1/launcher",game,token)==null,"Offline server handled gracefully");
     Check(ReleaseInfo.Parse("1.10.0")>ReleaseInfo.Parse("1.9.99")&&new ReleaseInfo{minimum_version="1.3.1"}.Mandatory,"numeric minimum");
     Refuse(()=>new ReleaseInfo{latest_version="1.3.0",minimum_version="1.4.0"}.Validate());
     Console.WriteLine("Passed: online gate, numeric version, invalid policy, cached rule at 23:59, expired at 24:00, endpoint isolation");

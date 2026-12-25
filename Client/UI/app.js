@@ -15,7 +15,8 @@ const btn=(a,l,c='minor',dis=false)=>'<button data-act="'+h(a)+'" class="'+c+'" 
 const filters=(name,items,cls='filters')=>'<div class="'+cls+'">'+items.map((l,i)=>'<button data-act="'+name+':'+i+'" aria-pressed="'+(s[name]===i)+'">'+h(tr(l))+'</button>').join('')+'</div>';
 const row=(a,b,c)=>'<div class="line"><div>'+a+(b?'<p>'+b+'</p>':'')+'</div>'+c+'</div>';
 const fmt=v=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'}):'';
-const empty=(name,str='Belum ada data')=>'<p class="desc">'+tr(feed[name]===undefined?'Memuat…':feed[name]===null?'Data belum tersedia':str)+'</p>';
+const communityFeeds=new Set(['lobbies','live','results','rankings','leaderboards','competitions','pvp','vscom']);
+const empty=(name,str='Belum ada data')=>'<p class="desc">'+tr(communityFeeds.has(name)&&game.community===false?'Belum tersedia':feed[name]===undefined?'Memuat…':feed[name]===null?'Data belum tersedia':str)+'</p>';
 function toast(v){
  clearTimeout(notice);$('.msg span').textContent=v;$('.msg').hidden=!v;
  if(v)notice=setTimeout(()=>toast(''),7800);
@@ -24,8 +25,10 @@ function decorate(){
  document.documentElement.lang=lang;
  app.dir=lang==='ar'?'rtl':'ltr';
  for(const b of document.querySelectorAll('.rail18 button')){
-  b.setAttribute('aria-current',+b.dataset.go===s.page?'page':'false');
-  b.lastChild.textContent=tr(labels[+b.dataset.go]);
+  const idx=+b.dataset.go;
+  b.hidden=game.community===false&&(idx===1||idx===2);
+  b.setAttribute('aria-current',idx===s.page?'page':'false');
+  b.lastChild.textContent=tr(labels[idx]);
  }
 }
 const validPair=x=>typeof x?.home==='string'&&typeof x?.away==='string';
@@ -120,15 +123,17 @@ function board(){
   }).join('')||empty('leaderboards')
  };
  const srv=feed.status?.[0];
- const counts=[srv?.onlinePlayers,feed.lobbies?.length,feed.live?.length,srv?.divisionsPlayers];
+ const counts=[srv?.onlinePlayers,Number.isInteger(srv?.activeLobbies)?srv.activeLobbies:feed.lobbies?.length,Number.isInteger(srv?.liveMatches)?srv.liveMatches:feed.live?.length,srv?.divisionsPlayers];
  const lobbies=(feed.lobbies||[]).slice(0,5).map(x=>'<div class="mini18"><span>'+h(x.name)+'<small>'+h(x.mode)+(x.locked?' · '+tr('Terkunci'):'')+'</small></span>'+h(x.players)+' / '+h(x.capacity)+'</div>').join('');
  const games=latest().slice(0,5).map(x=>mini(x.home,score(x.score)||'Live',x.away+(Number.isInteger(x.minute)?' · '+x.minute+'′':''),true)).join('');
  const results=(feed.results||[]).filter(validPair).slice(0,6).map(x=>mini(x.home,x.status==='interrupted'?tr('Terputus'):score(x.score)||'—',x.away)).join('');
- return '<div class="metrics18">'+['Pemain online','Lobi aktif','Laga live','Divisi Online'].map((l,i)=>'<div><b>'+h(Number.isInteger(counts[i])?counts[i]:'—')+'</b><span>'+tr(l)+'</span></div>').join('')+'</div><div class="dash18">'+
+ return '<div class="metrics18">'+['Pemain online','Lobi aktif','Laga live','Divisi Online'].map((l,i)=>'<div><b>'+h(Number.isInteger(counts[i])?counts[i]:'—')+'</b><span>'+tr(l)+'</span></div>').join('')+'</div>'+
+ (game.community===false?'<p class="desc">'+tr('Belum tersedia')+'</p>':
+ '<div class="dash18">'+
  card('Lobi aktif',lobbies||empty('lobbies'))+card('Laga langsung',games?games+btn('to:1',tr('Laga')+' →','footlink'):empty('live'))+
  card('Hasil terbaru',results?results+btn('results',tr('Hasil akhir')+' →','footlink'):empty('results'))+
  card('Pengguna',filters('usercat',['Teraktif','Gol','Bertahan'])+top(['active','goals','defence'][s.usercat]))+
- card('Tim & pemain',filters('teamcat',['Terfavorit','Gol','Assist'])+top(['teams','scorers','assists'][s.teamcat]))+'</div>'
+ card('Tim & pemain',filters('teamcat',['Terfavorit','Gol','Assist'])+top(['teams','scorers','assists'][s.teamcat]))+'</div>')
 }
 const clubCats=['teamGoals','scorers','assists','wins'];
 function ranking(){
@@ -227,7 +232,7 @@ function network(){
  return row('HTTP · '+h(game.ip)+':'+h(game.port),connection(),btn('check',tr(checking?'Memeriksa…':'Cek lagi'),'minor',checking))+
  row('HOSTS',status&&status.routes>=0?status.routes+' / 8 '+tr('domain'):'—',status?.routes===8?tr('Terpasang'):btn('connect','Connect','primary',!game.found))+
  row('Gate · TCP '+h(game.gate),'',yes(status?.gate))+row('STUN · UDP '+h(game.stun),'',yes(status?.stun))+
- row('GameRelay · UDP '+h(game.relay),'',tr('Belum diuji'))+row(tr('Portal pemain'),'',feed.news?tr('Terjangkau'):tr('Data belum tersedia'))
+ row('GameRelay · UDP '+h(game.relay),'',tr('Belum diuji'))+row(tr('Portal pemain'),'',(feed.status||feed.news)?tr('Terjangkau'):tr('Data belum tersedia'))
 }
 function articles(){
  return (news().map(x=>'<details class="article"><summary><small>'+h(x.category)+'</small> '+h(text(x.title))+'</summary><p>'+h(text(x.body)||text(x.summary))+'</p></details>').join('')||empty('news','Belum ada berita'))+

@@ -1,14 +1,15 @@
 {
   "server": "127.0.0.1",
-  "httpPort": 80,
+  "httpPort": 8080,
   "gatePort": 10000,
   "stunPort": 3478,
   "relayPort": 15000,
   "portal": "http://127.0.0.1:4321",
-  "news": "http://127.0.0.1/api/community/v1/news",
-  "community": "http://127.0.0.1/api/community/v1",
-  "launcherVersion": "http://127.0.0.1/api/launcher/version",
-  "manifest": "http://127.0.0.1/dlc/patch_manifest.json",
+  "webApi": "http://127.0.0.1:8080/api/web/v1",
+  "news": "http://127.0.0.1:8080/api/web/v1/changelog",
+  "community": "",
+  "launcherVersion": "http://127.0.0.1:8080/api/web/v1/launcher",
+  "manifest": "http://127.0.0.1:8080/dlc/patch_manifest.json",
   "requireCatalogForOnline": false,
   "externalHosts": []
 }
