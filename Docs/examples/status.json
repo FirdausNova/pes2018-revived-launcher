@@ -1,10 +1,26 @@
 {
-  "items": [
-    {
-      "state": "online",
-      "checkedAt": "2026-12-22T10:00:00Z",
-      "onlinePlayers": 84,
-      "divisionsPlayers": 26
-    }
-  ]
+  "ok": true,
+  "status": "online",
+  "checked_at": "2026-12-25T10:00:00Z",
+  "maintenance": {
+    "active": false,
+    "warn_level": 0,
+    "time_text": ""
+  },
+  "versions": {
+    "game": "1.05.00",
+    "patch": "1.05.00",
+    "dlc": "4.00",
+    "livedata": "1.02"
+  },
+  "counts": {
+    "online_players": 84,
+    "active_lobbies": 3,
+    "live_matches": 3
+  },
+  "ports": {
+    "gate_tcp": 10000,
+    "stun_udp": 3478,
+    "gamerelay_udp": 15000
+  }
 }

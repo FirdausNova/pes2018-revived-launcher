@@ -4,9 +4,9 @@ Windows x64 player launcher built on .NET Framework 4.8 and Microsoft Edge WebVi
 
 ## Upgrading to v1.3
 
-Close the previous launcher. Extract v1.3 into a new user-writable folder and keep the filename `Revived.Connect.exe`. If you use a custom configuration, copy your `Revived.json` alongside the EXE and add `launcherVersion` as described in the [backend guide](Docs/API.md). Your existing game folder, preferences, and patch records are preserved.
+Close the previous launcher. Extract v1.3 into a new user-writable folder and keep the filename `Revived.Connect.exe`. If you use a custom configuration, copy your `Revived.json` alongside the EXE and configure `webApi` (including port, e.g. `http://127.0.0.1:8080/api/web/v1`) as described in the [backend guide](Docs/API.md). Your existing game folder, preferences, and patch records are preserved.
 
-**To play online, the server operator must serve `GET /api/launcher/version`.** The default configuration points to localhost. If the endpoint is temporarily unreachable, the launcher applies the last valid version policy cached within the past 24 hours. If no policy is cached or the cache has expired, choose **Check again** or **Play Offline**.
+**To play online, the server operator must serve `GET /api/web/v1/launcher`.** The default configuration points to `http://127.0.0.1:8080/api/web/v1`. If the endpoint returns `503` or is unreachable, the launcher applies the last valid version policy cached within the past 24 hours. If no policy is cached or the cache has expired, online Play stays blocked — choose **Check again** or **Play Offline**.
 
 ## Getting started
 

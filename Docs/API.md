@@ -7,21 +7,22 @@ This document describes the HTTP contracts used by the `Release/1.3.0` executabl
 | Key in `Revived.json` | Default value | Responsibility |
 |---|---|---|
 | `server` | `127.0.0.1` | Game server IPv4 address used for HOSTS, HTTP, Gate, and STUN |
-| `httpPort` | `8080` | Health endpoint on the Python server (set to `80` if your server runs on port 80) |
+| `httpPort` | `8080` | HTTP port on the Python server (used for `/health` and default URLs) |
 | `gatePort` | `10000` | Gate TCP port |
 | `stunPort` | `3478` | STUN UDP port |
 | `relayPort` | `15000` | GameRelay port displayed on the Connection tab |
 | `portal` | `http://127.0.0.1:4321` | Astro web portal. Opens `/id/account/` and `/id/rankings/` in the browser |
-| `news` | `http://127.0.0.1:4324/api/editor/public/news` | Published news feed (from the Node editor server or Python community API) |
-| `community` | `http://127.0.0.1:8080/api/community/v1` | Base URL for the public community API |
-| `launcherVersion` | `http://127.0.0.1:8080/api/launcher/version` | Launcher version policy and EXE update metadata |
+| `webApi` | `http://127.0.0.1:8080/api/web/v1` | Base URL for `/api/web/v1/*` (`/status`, `/launcher`, `/changelog`) — includes the server port |
+| `news` | `http://127.0.0.1:8080/api/web/v1/changelog` | Changelog and announcements feed URL |
+| `community` | `""` (disabled) | Optional base URL for future public community feeds (`/lobbies`, `/live`, `/results`, `/rankings`, `/leaderboards`, `/competitions`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`). Empty string disables community requests and hides those tabs/sections in the UI |
+| `launcherVersion` | `http://127.0.0.1:8080/api/web/v1/launcher` | Launcher version policy and EXE update metadata |
 | `manifest` | `http://127.0.0.1:8080/dlc/patch_manifest.json` | CPK patch catalog |
 | `requireCatalogForOnline` | `false` | When `true`, online Play requires a successfully fetched catalog for the session |
 | `externalHosts` | `[]` | Allowlist of HTTPS hostnames permitted to serve external patch files |
 
-Place `Revived.json` next to the EXE. Close the launcher, edit the configuration, and reopen it. Without this file, the EXE falls back to the embedded defaults. Update each service URL individually when migrating hosts — changing `server` alone does not rewrite `news`, `portal`, `manifest`, `launcherVersion`, or `community`.
+Place `Revived.json` next to the EXE. Close the launcher, edit the configuration, and reopen it. Without this file, the EXE falls back to the embedded defaults. Update each service URL individually when migrating hosts — changing `server` alone does not rewrite explicit `portal`, `webApi`, `news`, `launcherVersion`, `manifest`, or `community` URLs.
 
-**Suggested backend rollout order.** Verify `/health` and `/api/launcher/version` first. Next, expose `status`, `lobbies`, `live`, and `results`. Continue with `rankings`, `leaderboards`, `competitions`, and myClub stats. News and patch manifests can be rolled out independently. Community services can run as a separate process on their own port by pointing `community` to that URL. Never place public feeds behind admin routes that require authentication tokens.
+**Suggested backend rollout order.** Verify `/health`, `GET /api/web/v1/launcher`, `GET /api/web/v1/status`, and `GET /api/web/v1/changelog` first. Leave `community` empty (`""`) until the optional community feeds (`lobbies`, `live`, `results`, `rankings`, `leaderboards`, `competitions`, `myclub/pvp`, `myclub/vscom`, `assets/*`) are implemented on the server. Never place public feeds behind admin routes that require authentication tokens.
 
 **Deployment notes.** Always use addresses reachable from players' PCs (`127.0.0.1` resolves to the player's own machine). Check `public_host` in the game server configuration. HOSTS only maps domain names to IP addresses and does not remap HTTP ports. If the game expects port 80, ensure your HTTP server or reverse proxy listens on port 80. The launcher does not modify server configuration.
 
@@ -29,22 +30,23 @@ Place `Revived.json` next to the EXE. Close the launcher, edit the configuration
 
 All paths are relative to `community` unless marked as a full URL or game server path. Open any file in the Example JSON column to inspect the full payload shape.
 
-| GET | Example JSON | Usage | Availability in backend |
+| Method & Path | Example JSON | Usage | Availability in backend |
 |---|---|---|---|
-| `/health` on game server | [health](examples/health.json) | HTTP health status | Served by `pes18_server/http_server.py` |
-| `news` URL | [news](examples/news.json) | Revived News | Served by portal `server/admin.mjs` or `/api/community/v1/news` |
-| `/status` | [status](examples/status.json) | Online player counts | Portal & community API contract |
-| `/lobbies` | [lobbies](examples/lobbies.json) | Active rooms and capacity | Portal & community API contract |
-| `/live` | [live](examples/live.json) | In-progress matches | Portal & community API contract |
-| `/results` | [results](examples/results.json) | Match score history | Portal & community API contract |
-| `/competitions` | [competitions](examples/competitions.json) | Tours, cups, qualifiers, knockouts | Portal & community API contract |
-| `/rankings` | [rankings](examples/rankings.json) | Online Divisions rankings | Portal & community API contract |
-| `/leaderboards` | [leaderboards](examples/leaderboards.json) | Top users, clubs, and footballers | Portal & community API contract |
-| `/myclub/pvp` | [PvP](examples/myclub/pvp.json) | myClub PvP rankings | Community API endpoint |
-| `/myclub/vscom` | [VS COM](examples/myclub/vscom.json) | myClub VS COM rankings | Community API endpoint |
-| `launcherVersion` URL | [launcher_version](examples/launcher_version.json) | Mandatory or optional EXE updates | Served by `/api/launcher/version` |
-| `manifest` URL | [patch_manifest](examples/patch_manifest.json) | CPK catalog | Served by Python server when published |
-| `/dlc/<name>.cpk` on game server | CPK binary | Direct patch download | Served by Python server |
+| `GET /health` on game server | [health](examples/health.json) | HTTP health status | Served by `pes18_server/http_server.py` |
+| `GET /api/web/v1/launcher` | [launcher_version](examples/launcher_version.json) | Mandatory or optional EXE updates (`{"ok": true, "release": {...}}`) | Served by `pes18_server/http_web_api.py` (`503` when unconfigured) |
+| `GET /api/web/v1/status` | [status](examples/status.json) | Online player, lobby, and live match counts (`{"ok": true, "counts": {...}}`) | Served by `pes18_server/http_web_api.py` |
+| `GET /api/web/v1/changelog` | [changelog](examples/changelog.json) | Revived news & release announcements (`{"ok": true, "items": [...], "announcements": [...]}`) | Served by `pes18_server/http_web_api.py` |
+| `GET /dlc/patch_manifest.json` | [patch_manifest](examples/patch_manifest.json) | CPK catalog | Served by Python server when published |
+| `GET /dlc/<name>.cpk` | CPK binary | Direct patch download | Served by Python server |
+| `GET <community>/lobbies` *(disabled when `community` is `""`)* | [lobbies](examples/lobbies.json) | Active rooms and capacity | Planned (optional community API) |
+| `GET <community>/live` *(disabled when `community` is `""`)* | [live](examples/live.json) | In-progress matches | Planned (optional community API) |
+| `GET <community>/results` *(disabled when `community` is `""`)* | [results](examples/results.json) | Match score history | Planned (optional community API) |
+| `GET <community>/competitions` *(disabled when `community` is `""`)* | [competitions](examples/competitions.json) | Tours, cups, qualifiers, knockouts | Planned (optional community API) |
+| `GET <community>/rankings` *(disabled when `community` is `""`)* | [rankings](examples/rankings.json) | Online Divisions rankings | Planned (optional community API) |
+| `GET <community>/leaderboards` *(disabled when `community` is `""`)* | [leaderboards](examples/leaderboards.json) | Top users, clubs, and footballers | Planned (optional community API) |
+| `GET <community>/myclub/pvp` *(disabled when `community` is `""`)* | [PvP](examples/myclub/pvp.json) | myClub PvP rankings | Planned (optional community API) |
+| `GET <community>/myclub/vscom` *(disabled when `community` is `""`)* | [VS COM](examples/myclub/vscom.json) | myClub VS COM rankings | Planned (optional community API) |
+| `GET <community>/assets/(club\|player)/<id>.png` *(disabled when `community` is `""`)* | PNG | Club crests & player portraits | Planned (optional community API) |
 
 ### HTTP rules
 
@@ -94,13 +96,13 @@ All paths are relative to `community` unless marked as a full URL or game server
 
 ## Windows application updates
 
-### `GET /api/launcher/version`
+### `GET /api/web/v1/launcher`
 
-Point `launcherVersion` in `Revived.json` to this endpoint. If omitted in legacy configs, the client falls back to `http://<server>:<httpPort>/api/launcher/version`. Serve plain public JSON with no tokens, account data, or uploads.
+The launcher requests `<webApi>/launcher` (or `launcherVersion` if explicitly overridden in `Revived.json`). Responses MUST be wrapped in the `/api/web/v1/*` envelope: `{"ok": true, "release": { ... }, "patch_catalog": { ... }}`. Serve plain public JSON with no tokens, account data, or cookies.
 
-**Testing v1.3.0 locally:** serve [examples/launcher_version.json](examples/launcher_version.json) or run the bundled Node.js preview server at the bottom of this guide. In production, configure public HTTPS URLs for both the policy endpoint and the EXE download.
+**Testing v1.3.0 locally:** serve [examples/launcher_version.json](examples/launcher_version.json) or run the bundled Node.js preview server at the bottom of this guide. In production, configure public HTTPS URLs for both `webApi` and `release.download_url`.
 
-| Field | Contract |
+| Field inside `release` | Contract |
 |---|---|
 | `minimum_version` | Version string such as `1.3.0`. Clients below this version must update before playing online. |
 | `latest_version` | Highest offered version (must be `>= minimum_version`). Numeric comparison accepts 3 or 4 components. |
@@ -110,7 +112,7 @@ Point `launcherVersion` in `Revived.json` to this endpoint. If omitted in legacy
 | `signature` | Base64 RSA signature of the EXE bytes generated by the publishing script. |
 | `changelog` | Optional array of up to 50 strings (max 500 chars each). The first six entries appear in the update dialog. |
 
-Always publish complete metadata. Whenever `latest_version` exceeds the client version, `download_url`, `size`, `sha256`, and `signature` are mandatory. Do not wrap the payload in `items`. Serve HTTP 200, UTF-8, and `Cache-Control: no-store`. Timeout is 5 seconds.
+Always publish complete metadata. Whenever `latest_version` exceeds the client version, `download_url`, `size`, `sha256`, and `signature` are mandatory. Serve HTTP 200, UTF-8, and `Cache-Control: no-store`. Timeout is 5 seconds. If the server returns `503 LAUNCHER_META_UNAVAILABLE` or is offline, the launcher applies a cached policy `< 24 hours` old if available; otherwise online Play stays blocked (showing **Check again** and **Play Offline**).
 
 | Condition | Launcher behavior |
 |---|---|
@@ -245,21 +247,21 @@ In a separate copy of the launcher folder, point three keys in `Revived.json` to
 
 ```json
 {
-  "launcherVersion": "http://127.0.0.1:18418/api/launcher/version",
-  "community": "http://127.0.0.1:18418/api/community/v1",
-  "news": "http://127.0.0.1:18418/api/editor/public/news"
+  "httpPort": 18418,
+  "webApi": "http://127.0.0.1:18418/api/web/v1",
+  "community": "http://127.0.0.1:18418/api/community/v1"
 }
 ```
 
-Launch the EXE from that copy and inspect Activity and Rankings (e.g., C. Ronaldo at Garuda FC shows 24 PvP goals vs. 32 VS COM goals as sample fixtures). The preview server simulates version metadata, news, and community feeds only; it does not run Gate, STUN, patches, or the game server. Press `Ctrl+C` to stop it.
+Launch the EXE from that copy and inspect Activity and Rankings (e.g., C. Ronaldo at Garuda FC shows 24 PvP goals vs. 32 VS COM goals as sample fixtures). The preview server simulates version metadata, news/changelog, and community feeds only; it does not run Gate, STUN, patches, or the game server. Press `Ctrl+C` to stop it.
 
 ## Quick checks
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8080/health
-Invoke-RestMethod http://127.0.0.1:18418/api/launcher/version
-Invoke-RestMethod http://127.0.0.1:4324/api/editor/public/news
-Invoke-RestMethod http://127.0.0.1:18418/api/community/v1/myclub/pvp
+Invoke-RestMethod http://127.0.0.1:8080/api/web/v1/launcher
+Invoke-RestMethod http://127.0.0.1:8080/api/web/v1/status
+Invoke-RestMethod http://127.0.0.1:8080/api/web/v1/changelog
 ```
 
 **Common troubleshooting.** If HTTP is healthy but Gate is down, check TCP port 10000. If news loads but community tables stay unavailable, verify the `community` URL and public read permissions. If `/api/*` returns 401, expose a dedicated public endpoint instead of embedding admin tokens in the EXE or `Revived.json`. If the catalog fails, verify path, JSON syntax, format version, checksums, and `externalHosts`.
