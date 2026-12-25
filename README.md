@@ -1,47 +1,47 @@
 # PES 2018 Revived Connect 1.3.0
 
-Launcher pemain untuk Windows x64 dengan .NET Framework 4.8 dan Microsoft Edge WebView2 Runtime. Versi ini memakai jendela WinForms dan tampilan WebView2 yang tertanam di EXE. Tautan profil dan peringkat web dibuka di browser.
+Windows x64 player launcher built on .NET Framework 4.8 and Microsoft Edge WebView2 Runtime. This release uses a WinForms host window with an embedded WebView2 UI compiled into a single EXE. Web profile and ranking links open in the system browser.
 
-## Sebelum pindah ke v1.3
+## Upgrading to v1.3
 
-Tutup launcher lama. Ekstrak v1.3 di folder baru yang dapat ditulis oleh pemain. Pertahankan nama `Revived.Connect.exe`. Jika sudah memakai konfigurasi khusus, pindahkan `Revived.json` milik sendiri lalu tambahkan `launcherVersion` sesuai [panduan backend](Docs/API.md). Folder game, preferensi dan catatan patch lama tetap digunakan.
+Close the previous launcher. Extract v1.3 into a new user-writable folder and keep the filename `Revived.Connect.exe`. If you use a custom configuration, copy your `Revived.json` alongside the EXE and add `launcherVersion` as described in the [backend guide](Docs/API.md). Your existing game folder, preferences, and patch records are preserved.
 
-**Untuk bermain online, pemilik server perlu menyediakan GET /api/launcher/version.** Alamat bawaan memakai localhost. Jika layanan sedang bermasalah, launcher menggunakan aturan versi terakhir yang valid selama kurang dari 24 jam. Jika belum ada data atau sudah kedaluwarsa, pilih **Cek lagi** atau **Play Offline**.
+**To play online, the server operator must serve `GET /api/launcher/version`.** The default configuration points to localhost. If the endpoint is temporarily unreachable, the launcher applies the last valid version policy cached within the past 24 hours. If no policy is cached or the cache has expired, choose **Check again** or **Play Offline**.
 
-## Mulai bermain
+## Getting started
 
-1. Ekstrak paket aplikasi. Jalankan `Revived.Connect.exe` dan simpan `Revived.json` di sampingnya. Konfigurasi bawaan mengarah ke komputer sendiri (`127.0.0.1`).
-2. Di **Beranda**, klik **Connect**. Pilih `PES2018.exe` jika diminta. Periksa alamat server dalam dialog sebelum menyetujui perubahan HOSTS dan permintaan administrator Windows.
-3. Pengaturan delapan domain tetap tersimpan setelah launcher ditutup. **Play** tersedia jika versi didukung, paket wajib sesuai, HOSTS benar, HTTP sehat dan Gate merespons. Gunakan **Koneksi** untuk melihat pemeriksaan HTTP, Gate dan STUN. Port relay ditampilkan sebagai informasi.
-4. Untuk melewati pemeriksaan online, gunakan **Pilih folder** lalu **Play Offline** saat server belum siap atau HOSTS belum terhubung. Opsi ini membuka game tanpa mengubah HOSTS. Pilih mode offline di dalam game jika diminta.
-5. Pilih **Disconnect** di Beranda atau Setelan untuk mengembalikan cadangan HOSTS dari launcher. Jika HOSTS berubah lagi, pemulihan otomatis dibatalkan agar perubahan pihak lain tetap aman. Cadangan tersimpan di `%SystemRoot%\System32\drivers\etc\R18Connect-backups`.
+1. Extract the release package. Place `Revived.json` next to `Revived.Connect.exe` and run the launcher. The default configuration targets localhost (`127.0.0.1`).
+2. On **Home**, click **Connect**. Select `PES2018.exe` if prompted. Review the server address in the confirmation dialog before approving HOSTS changes and the Windows administrator prompt.
+3. The eight domain mappings persist after the launcher closes. **Play** is enabled once the launcher version is supported, required packages are up to date, HOSTS entries match, HTTP health passes, and the Gate server responds. Open **Connection** to inspect HTTP, Gate, and STUN checks. The relay port is shown for reference.
+4. To bypass online checks when the server is not ready or HOSTS is not connected, choose **Select folder** and then **Play Offline**. This launches the game without modifying HOSTS. Choose offline mode in-game if prompted.
+5. Click **Disconnect** on Home or Settings to restore the launcher's HOSTS backup. If HOSTS was modified externally afterwards, automatic restoration is skipped to protect third-party changes. Backups are stored in `%SystemRoot%\System32\drivers\etc\R18Connect-backups`.
 
-## Unduhan dan pemulihan
+## Downloads and recovery
 
-- **Jeda** menyimpan bagian unduhan yang sudah diterima. **Lanjutkan** meneruskan antrean. Jika launcher ditutup saat transfer masih aktif, launcher mencoba melanjutkannya ketika dibuka lagi. File yang sengaja dijeda tetap dijeda. **Batalkan** meminta persetujuan sebelum membuang bagian file yang belum selesai.
-- Kecepatan dan perkiraan sisa waktu tampil di Beranda dan Unduhan selama transfer. Jika server tidak mendukung unduhan parsial, launcher mencoba sumber cadangan. Jika semua sumber hanya menyediakan file lengkap, file aktif diunduh dari awal.
-- Pilih **Unduhan → Verify & Repair**. Centang paket hilang atau berubah yang ingin diperbaiki dan konfirmasi. CPK lain tidak ikut diganti. Pemulihan memerlukan salinan asli dari cache atau katalog. Tutup PES sebelum memperbaiki file.
-- Pembaruan EXE opsional ditawarkan di **Setelan**. Jika versi sudah di bawah batas minimum, **Update Launcher** muncul di Beranda. Saat dikonfirmasi, aplikasi memeriksa file dan tanda tangan rilis, lalu membuka kembali launcher. Jika startup gagal, pembaru mencoba memulihkan versi sebelumnya.
+- **Pause** keeps already-downloaded partial data. **Resume** continues the queue. If the launcher closes during an active transfer, it attempts to resume on next launch. Explicitly paused items stay paused. **Cancel** asks for confirmation before discarding unfinished partial files.
+- Transfer speed and estimated remaining time are shown on Home and Downloads while active. If a source does not support byte-range resume, the launcher tries configured mirrors. If all sources only serve full files, the active file restarts from byte 0.
+- Open **Downloads → Verify & Repair**. Select missing or modified packages to restore and confirm. Unmanaged CPKs are left untouched. Recovery requires a matching copy in the local cache or the catalog. Close PES before repairing files.
+- Optional EXE updates are offered in **Settings**. When the installed launcher falls below the minimum version, **Update Launcher** appears on Home. Upon confirmation, the app verifies the file digest and release signature before swapping and restarting. If startup fails, the helper attempts to restore the previous version.
 
-## Komunitas dan data tambahan
+## Community and additional data
 
-- **Aktivitas** menampilkan lobi, laga live, hasil, pengguna, tim dan pemain. **Laga** memuat jadwal turnamen. **Peringkat** memisahkan Divisi Online, myClub PvP dan myClub VS COM.
-- **Unduh patch** membuka Patch Manager. Pilih **Unduh** lalu **Pasang** untuk paket baru. Untuk versi berikutnya pilih **Update** dan konfirmasi. Tutup game sebelum pemasangan. Launcher mengunduh, memeriksa dan mengganti CPK miliknya tanpa mencopot versi lama lebih dulu. Cadangan ada di `download\.revived-backups`. Jika ada pembaruan, **Copot** ada di bagian rincian paket.
-- Setelah memilih folder game, **Update** di Beranda muncul jika paket wajib atau prasyaratnya perlu dipasang atau diperbarui. Konfirmasi sekali untuk memproses antrean. Bar menunjukkan urutan paket, ukuran dan persentase file saat ini. Paket yang selesai dipasang tetap tersimpan. Setelah semua persyaratan terpenuhi, **Play** kembali jika koneksi siap. Game tidak dibuka otomatis.
-- **Play Offline** tetap tersedia sebelum memulai antrean. Selama instalasi, tunggu hingga selesai sebelum membuka game. Katalog diperiksa otomatis sekitar 30 detik sekali saat launcher terlihat. Sumbernya ditentukan oleh `manifest` di `Revived.json`. Panel admin dikelola terpisah oleh pemilik server.
-- Data komunitas dan katalog memerlukan layanan yang sesuai. Jika belum tersedia, launcher tidak mengisi tabel dengan angka contoh. Baca [panduan API](Docs/API.md) untuk format JSON, kebutuhan server dan cara mencoba server contoh dengan Node.js.
-- Lokasi game, preferensi dan cache ada di `%LOCALAPPDATA%\Revived\Connect`. Foto, sumber font dan lisensi tercantum di `Credits.txt`.
+- **Activity** displays lobbies, live matches, results, users, clubs, and players. **Matches** shows tournament schedules. **Rankings** separates Online Divisions, myClub PvP, and myClub VS COM.
+- **Download patches** opens the Patch Manager. Choose **Download** then **Install** for new packages. For newer releases, choose **Update** and confirm. Close the game before installing. The launcher downloads, verifies, and replaces its managed CPKs in place without requiring manual uninstall first. Backups are saved in `download\.revived-backups`. When an update is available, **Uninstall** is located inside the package details view.
+- After selecting the game folder, **Update** appears on Home whenever required packages or their dependencies need to be installed or updated. Confirm once to run the queue. The progress bar shows package order, size, and current file percentage. Completed packages remain installed. Once all requirements are met, **Play** returns if the connection is ready. The game is never launched automatically.
+- **Play Offline** remains available before starting the queue. During installation, wait until completion before opening the game. The catalog is refreshed automatically about every 30 seconds while the launcher is visible, using the `manifest` URL in `Revived.json`. Admin panels are managed separately by the server operator.
+- Community feeds and patch catalogs require compatible backend endpoints. When unavailable, the launcher does not populate tables with placeholder numbers. See the [API guide](Docs/API.md) for JSON contracts, server requirements, and running the bundled Node.js preview server.
+- Game path, preferences, and download cache are stored under `%LOCALAPPDATA%\Revived\Connect`. Photography, font sources, and licenses are listed in `Credits.txt`.
 
-## Build dari paket source
+## Building from source
 
-Gunakan PowerShell 7 dan Visual Studio Build Tools dengan Roslyn di Windows x64. Dependensi WebView2 ada di `Client/SDK`. Kode aktif ada di `Client`, pengujian di `Tests`, dokumentasi di `Docs`.
+Requires PowerShell (5.1 or 7) and Visual Studio Build Tools with Roslyn on Windows x64. WebView2 dependencies live in `Client/SDK`. Active source code is in `Client`, tests in `Tests`, and documentation in `Docs`.
 
 ```powershell
 ./build.ps1 -Test
-# Pemeriksaan tambahan dengan Node.js dan WebView2
+# Additional checks with Node.js and WebView2
 ./Tests/Views.ps1
 ./Tests/Resume.ps1
 ./Tests/UpdateFlow.ps1
 ```
 
-Hasil build ada di `Release/1.3.0`. Kompilasi berikutnya mempertahankan konfigurasi yang sudah ada di sana. Untuk mengganti nilai bawaan yang tertanam, edit `Client/Revived.json` sebelum build. Pengujian memakai layanan lokal sementara, HOSTS uji dan folder game tiruan.
+Build output is written to `Release/1.3.0`. Subsequent builds preserve any existing `Revived.json` there. To change the embedded defaults, edit `Client/Revived.json` before building. Tests use temporary local HTTP servers, a fixture HOSTS file, and a mock game directory.

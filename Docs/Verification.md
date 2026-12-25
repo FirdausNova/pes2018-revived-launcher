@@ -1,22 +1,22 @@
-# Verifikasi Revived Connect v1.3.0
+# Revived Connect v1.3.0 Verification
 
-Pemeriksaan dilakukan pada Windows x64. Semua skenario di bawah lulus dengan server lokal atau file uji. Tidak ada pertandingan produksi, pemasangan ke folder game asli, atau perubahan HOSTS sistem selama pengujian.
+Verification was performed on Windows x64. All scenarios below passed against local test servers or fixture files without touching production matches, a live game installation, or the system HOSTS file.
 
-| Pemeriksaan | Bukti |
+| Check | Evidence |
 |---|---|
-| Unduhan terputus | Tes memutus respons pada 75%, meminta rentang yang tersisa lewat mirror dan membandingkan hasil dengan isi asli. HTTP 200 penuh, 206, 416 serta Content-Range yang keliru diuji. |
-| Jeda dan restart | Tiga kali menjalankan aplikasi dengan profil terpisah dan CPK uji 4 MiB. Pada uji akhir permintaan mulai di byte 0, 589824 dan 2031616. Jeda bertahan setelah restart. Transfer yang aktif dilanjutkan otomatis. SHA-256 file akhir cocok. Posisi byte bisa bervariasi pada setiap pengujian. |
-| Repair | Satu CPK hilang dan satu berubah dengan ukuran sama. Perbaikan terhadap satu pilihan membiarkan yang lain utuh. Pemulihan kedua menyimpan backup dan daftar CPK tetap cocok. |
-| Kompatibilitas mod | Uji pasang dan copot memakai salinan daftar lokal berisi 12 entri. Daftar kembali identik per byte. Pemeriksaan kegagalan pencatatan mengembalikan paket lama. |
-| Kebijakan versi | Perbandingan numerik, minimum tidak valid, API tidak tersedia, cache 23 jam 59 menit, batas tepat 24 jam, dan pemisahan alamat layanan. |
-| Update EXE | Tanda tangan uji valid, penerbit berbeda ditolak, downgrade ditolak, file target terkunci, pemulihan ketika konfirmasi startup gagal. Uji proses terpisah menjalankan pembantu asli dengan dua EXE uji dan kunci sementara. File berganti, versi baru mengirim konfirmasi dan backup cocok. |
-| UI | WebView2 memeriksa Beranda, Patch Manager, peringkat dan layar lain dalam enam bahasa. Status Update Launcher, versi kedaluwarsa, jeda, progres serta daftar perbaikan diperiksa dengan data simulasi. |
-| Layanan | HTTP lokal, Gate TCP, STUN UDP, 10 feed serta data kosong. HOSTS tiruan mencakup konflik, pemasangan ulang dan pemulihan delapan domain. |
-| Artefak | Ukuran, tanda tangan terpisah dan SHA-256 EXE dicocokkan dengan metadata. Kunci privat tidak disertakan. |
+| Interrupted download | Test aborted response at 75%, requested remaining byte range from a mirror, and compared output against the original payload. Verified full HTTP 200, 206 Partial Content, 416 Range Not Satisfiable, and invalid `Content-Range` handling. |
+| Pause and restart | Executed three launcher runs with isolated profiles and a 4 MiB test CPK. Final run requested byte offsets `0`, `589824`, and `2031616`. Paused state survived restarts; active transfers resumed automatically; final SHA-256 matched. Exact byte boundaries vary per run. |
+| Verify & Repair | Tested one missing CPK and one same-size modified CPK. Repairing a single selection left the other untouched. Restoring both saved backups and kept `DpFileList.bin` consistent. |
+| Mod compatibility | Install and uninstall tested against a local `DpFileList.bin` fixture containing 12 existing entries; restored file matched byte-for-byte. Simulated metadata write failures rolled back cleanly. |
+| Version policy | Verified numeric comparison, invalid minimum handling, API outage fallback, 23h 59m cache validity, exact 24h cache expiration, and per-URL cache isolation. |
+| EXE self-update | Verified valid signature acceptance, mismatched publisher rejection, downgrade rejection, locked target handling, and rollback on failed startup confirmation. Separate-process tests ran the real updater helper with two test EXEs and ephemeral keys. |
+| UI | Automated WebView2 suite checked Home, Patch Manager, Rankings, and other views across all six locales, including Update Launcher, expired version, pause, progress, and repair states using mock data. |
+| Services | Verified local HTTP health, Gate TCP, STUN UDP, all 10 feeds, empty collections, and fixture HOSTS conflict detection, reinstall, and 8-domain restoration. |
+| Release artifacts | Matched EXE size, detached RSA signature, and SHA-256 against published metadata. Confirmed no private key was packaged. |
 
-## Mengulangi pengujian
+## Re-running verification
 
-Ekstrak paket source dan jalankan dari root. Gunakan PowerShell 7, Visual Studio Build Tools dengan Roslyn, Node.js serta WebView2. Uji UI memerlukan sesi desktop Windows.
+Extract the source tree and run from the repository root with PowerShell (5.1 or 7), Visual Studio Build Tools (Roslyn), Node.js, and WebView2 Runtime. UI tests require an interactive Windows desktop session.
 
 ```powershell
 ./build.ps1 -Test
@@ -25,8 +25,8 @@ Ekstrak paket source dan jalankan dari root. Gunakan PowerShell 7, Visual Studio
 ./Tests/UpdateFlow.ps1
 ```
 
-Jika ingin menyertakan daftar milik sendiri, atur variabel lingkungan `R18_LIST_FIXTURE` ke salinan DpFileList.bin sebelum build. Tes membaca file tersebut dan bekerja pada folder sementara. Gunakan salinan yang mengandung Data Pack 4.00 dan memiliki ruang setidaknya satu slot tambahan. Tutup PES 2018 selama pengujian.
+To test against your own `DpFileList.bin` copy, set the `R18_LIST_FIXTURE` environment variable before running the tests. The suite copies the file into a temporary directory and never modifies the original. Use a copy containing Data Pack 4.00 with at least one free slot, and keep PES 2018 closed during tests.
 
-## Batas pengujian
+## Verification boundaries
 
-Server produksi, sertifikat CDN dan koleksi CPK publik dikelola terpisah. Uji koneksi dengan endpoint nyata dan satu paket yang boleh dibagikan sebelum peluncuran publik. Pengujian rollback mensimulasikan gagalnya startup. Uji jeda memakai salinan client dengan profil dan otomatisasi khusus, sedangkan uji layar menjalankan EXE distribusi. Tidak ada pengujian pemadaman listrik saat pergantian file.
+Production servers, CDN certificates, and public CPK collections are managed separately. Validate connectivity against live endpoints and a distributable test package before public release. Rollback tests simulate startup failure; pause tests use an automated client profile; UI tests run the built distribution EXE. Sudden power loss during file replacement is not simulated.
