@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "id": "m12",
+      "mode": "Friendly",
+      "playedAt": "2026-12-21T13:45:00Z",
+      "home": "Garuda FC",
+      "away": "Timur FC",
+      "score": [
+        2,
+        2
+      ],
+      "penalties": [
+        4,
+        3
+      ],
+      "status": "final"
+    },
+    {
+      "id": "m11",
+      "mode": "Online Divisions",
+      "playedAt": "2026-12-21T13:01:00Z",
+      "home": "Banda City",
+      "away": "Banten SC",
+      "score": [
+        2,
+        1
+      ],
+      "status": "final"
+    }
+  ]
+}

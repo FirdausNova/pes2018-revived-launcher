@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "files": [
+    {
+      "name":"revived_clubs.cpk",
+      "title":"Klub 2017/18",
+      "version":"2.1",
+      "category":"Klub",
+      "description":"Nama, lambang dan seragam klub musim 2017/18.",
+      "changelog":"Seragam tandang baru.\nPerbaikan lambang klub.",
+      "required":true,
+      "order":10,
+      "mirrors":["https://cdn.example.org/patch/revived_clubs.cpk"],
+      "size":12345678,
+      "sha256":"REPLACE_WITH_64_HEX_DIGITS_OF_REAL_FILE",
+      "dp_ver":400,
+      "exe_ver":10500,
+      "requires":[]
+    },
+    {
+      "name":"revived_squads.cpk",
+      "title":"Pembaruan skuad",
+      "version":"1.1",
+      "category":"Skuad",
+      "description":"Transfer musim dingin 2017/18.",
+      "changelog":"Perbaikan nomor punggung.",
+      "required":false,
+      "order":20,
+      "size":456789,
+      "sha256":"REPLACE_WITH_64_HEX_DIGITS_OF_REAL_FILE",
+      "dp_ver":400,
+      "exe_ver":10500,
+      "url":"https://cdn.example.org/patch/roster.cpk",
+      "requires":["revived_clubs.cpk"]
+    }
+  ]
+}

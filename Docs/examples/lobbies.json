@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "id": "room-1",
+      "name": "Jakarta 01",
+      "mode": "Friendly",
+      "players": 1,
+      "capacity": 2,
+      "locked": false
+    },
+    {
+      "id": "room-2",
+      "name": "Kopdar 18",
+      "mode": "Co-op",
+      "players": 4,
+      "capacity": 6,
+      "locked": false
+    },
+    {
+      "id": "room-3",
+      "name": "Derbi malam",
+      "mode": "Friendly",
+      "players": 2,
+      "capacity": 2,
+      "locked": true
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "metric": "teamGoals",
+      "name": "Garuda FC",
+      "detail": "rio_18",
+      "value": 52
+    },
+    {
+      "metric": "teamGoals",
+      "name": "Biru United",
+      "detail": "arif10",
+      "value": 47
+    },
+    {
+      "metric": "scorers",
+      "name": "C. Ronaldo",
+      "detail": "Garuda FC",
+      "value": 24
+    },
+    {
+      "metric": "scorers",
+      "name": "L. Messi",
+      "detail": "Biru United",
+      "value": 21
+    },
+    {
+      "metric": "scorers",
+      "name": "C. Ronaldo",
+      "detail": "Solo Stars",
+      "value": 15
+    },
+    {
+      "metric": "assists",
+      "name": "L. Modrić",
+      "detail": "Garuda FC",
+      "value": 17
+    },
+    {
+      "metric": "wins",
+      "name": "arif10",
+      "detail": "Biru United",
+      "value": 19
+    }
+  ]
+}

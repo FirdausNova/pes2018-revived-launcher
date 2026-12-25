@@ -1,0 +1,52 @@
+{
+  "items": [
+    {
+      "metric": "active",
+      "name": "arif10",
+      "detail": "18 menang",
+      "value": 26
+    },
+    {
+      "metric": "active",
+      "name": "rio_18",
+      "detail": "15 menang",
+      "value": 24
+    },
+    {
+      "metric": "goals",
+      "name": "rio_18",
+      "detail": "24 laga",
+      "value": 47
+    },
+    {
+      "metric": "defence",
+      "name": "arif10",
+      "detail": "26 laga",
+      "value": 0.58
+    },
+    {
+      "metric": "teams",
+      "name": "Real Madrid",
+      "detail": "Spanyol",
+      "value": 19
+    },
+    {
+      "metric": "teams",
+      "name": "FC Barcelona",
+      "detail": "Spanyol",
+      "value": 15
+    },
+    {
+      "metric": "scorers",
+      "name": "C. Ronaldo",
+      "detail": "Real Madrid",
+      "value": 21
+    },
+    {
+      "metric": "assists",
+      "name": "L. Messi",
+      "detail": "FC Barcelona",
+      "value": 13
+    }
+  ]
+}

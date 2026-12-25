@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "id": "cup-1",
+      "name": "Road to Kyiv Cup",
+      "startsAt": "2026-12-26T12:00:00Z",
+      "status": "open",
+      "phase": {
+        "id": "Kualifikasi",
+        "en": "Qualifiers"
+      },
+      "qualifiers": [
+        {
+          "home": "Biru United",
+          "away": "Timur FC",
+          "startsAt": "2026-12-26T12:00:00Z"
+        }
+      ]
+    }
+  ]
+}

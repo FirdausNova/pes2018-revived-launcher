@@ -1,0 +1,16 @@
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <BuildScript>$(MSBuildProjectDirectory)\Client\build.ps1</BuildScript>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Client\*.cs" />
+    <Content Include="Client\UI\*;Client\Assets\*;Client\SDK\*;Client\*.json;Client\*.ps1;Docs\**\*;Tests\*" />
+  </ItemGroup>
+  <Target Name="Build">
+    <Exec Command="pwsh.exe -NoProfile -File &quot;$(BuildScript)&quot;" />
+  </Target>
+  <Target Name="Rebuild" DependsOnTargets="Build" />
+  <Target Name="Test">
+    <Exec Command="pwsh.exe -NoProfile -File &quot;$(BuildScript)&quot; -Test" />
+  </Target>
+</Project>

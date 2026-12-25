@@ -1,0 +1,28 @@
+# Build outputs & packaged releases
+Release/
+bin/
+obj/
+
+# Legacy archive & local vendor caches
+Archive/
+Vendor/
+
+# IDE & editor files
+.vs/
+*.user
+*.suo
+*.swp
+
+# Signing secrets & private keys (never commit)
+*.dpapi
+*.pfx
+*.p12
+*.key
+*.pem
+
+# Logs & OS artifacts
+*.log
+*.bak
+*.tmp
+Thumbs.db
+.DS_Store

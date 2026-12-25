@@ -1,0 +1,88 @@
+const words=Object.fromEntries(`Beranda|Home|Inicio|Início|Начало|الرئيسية
+Laga|Matches|Partidos|Partidas|Мачове|المباريات
+Aktivitas|Activity|Actividad|Atividade|Активност|النشاط
+Peringkat|Rankings|Ranking|Ranking|Ранглиста|الترتيب
+Koneksi|Network|Red|Rede|Мрежа|الاتصال
+Setelan|Settings|Ajustes|Ajustes|Настройки|الإعدادات
+Jeda|Pause|Pausar|Pausar|Пауза|إيقاف مؤقت
+Dijeda|Paused|En pausa|Pausado|На пауза|متوقف مؤقتًا
+Lanjutkan|Resume|Continuar|Continuar|Продължи|استئناف
+Coba lagi|Retry|Reintentar|Tentar novamente|Нов опит|أعد المحاولة
+Unduhan terhenti|Download stopped|Descarga detenida|Download interrompido|Изтеглянето спря|توقف التنزيل
+Versi belum terverifikasi|Version check unavailable|Versión sin verificar|Versão não verificada|Непроверена версия|لم يتم التحقق من الإصدار
+Sisa waktu|Time left|Tiempo restante|Tempo restante|Оставащо време|الوقت المتبقي
+Hilang|Missing|Falta|Ausente|Липсва|مفقود
+Berubah|Modified|Modificado|Alterado|Променен|معدل
+Versi asli tidak tersedia|Original unavailable|Original no disponible|Original indisponível|Няма оригинал|الأصل غير متوفر
+Perbaiki|Repair|Reparar|Reparar|Поправи|إصلاح
+Tutup|Close|Cerrar|Fechar|Затвори|إغلاق
+Data tersimpan|Cached|En caché|Em cache|Кеширано|بيانات محفوظة
+Unduhan|Downloads|Descargas|Downloads|Изтегляне|التنزيلات
+Semua kategori|All categories|Todas las categorías|Todas as categorias|Всички категории|جميع الفئات
+Wajib online|Required online|Obligatorio en línea|Obrigatório online|Задължителен онлайн|مطلوب للعب عبر الإنترنت
+Opsional|Optional|Opcional|Opcional|По избор|اختياري
+Catatan versi|Release notes|Notas de versión|Notas da versão|Промени|ملاحظات الإصدار
+Mengunduh|Downloading|Descargando|Baixando|Изтегляне|جارٍ التنزيل
+Memasang…|Installing…|Instalando…|Instalando…|Инсталиране…|جارٍ التثبيت
+Kabar Revived|Revived news|Noticias Revived|Notícias Revived|Новини Revived|أخبار Revived
+Unduh patch|Get patches|Descargar parche|Baixar patch|Свали пач|تحميل التحديث
+Pilih folder|Locate game|Buscar juego|Localizar jogo|Избери игра|تحديد اللعبة
+Ganti folder|Change folder|Cambiar carpeta|Alterar pasta|Смяна на папка|تغيير المجلد
+Belum dipilih|Not selected|Sin seleccionar|Não selecionado|Няма избор|لم يتم التحديد
+Bahasa|Language|Idioma|Idioma|Език|اللغة
+Memeriksa…|Checking…|Comprobando…|Verificando…|Проверка…|جاري الفحص…
+Memproses…|Working…|Procesando…|Processando…|Обработка…|جاري التنفيذ…
+Cek lagi|Retry|Reintentar|Tentar de novo|Опитай пак|إعادة المحاولة
+Server offline|Server offline|Servidor sin conexión|Servidor offline|Сървърът е офлайн|الخادم غير متصل
+Memuat…|Loading…|Cargando…|Carregando…|Зареждане…|جاري التحميل…
+Data belum tersedia|Data unavailable|Datos no disponibles|Dados indisponíveis|Няма достъп до данни|البيانات غير متوفرة
+Belum ada data|No entries|Sin datos|Sem dados|Няма записи|لا توجد بيانات
+Belum ada berita|No news yet|Sin noticias|Sem notícias|Няма новини|لا توجد أخبار
+Pemain online|Online players|Jugadores en línea|Jogadores online|Играчи онлайн|لاعبون متصلون
+Lobi aktif|Active rooms|Salas activas|Salas ativas|Активни стаи|الغرف النشطة
+Laga live|Live games|En vivo|Ao vivo|На живо|مباشر
+Laga langsung|Live matches|Partidos en vivo|Partidas ao vivo|Мачове на живо|مباريات مباشرة
+Divisi Online|Online Divisions|Divisiones|Divisões|Дивизии|الدرجات
+Pengguna|Users|Usuarios|Usuários|Потребители|المستخدمون
+Hasil terbaru|Recent results|Resultados recientes|Resultados recentes|Резултати|أحدث النتائج
+Tim & pemain|Teams & players|Equipos y jugadores|Times e jogadores|Отбори и играчи|الفرق واللاعبون
+Teraktif|Active|Activos|Ativos|Активни|النشاط
+Gol|Goals|Goles|Gols|Голове|الأهداف
+Bertahan|Defence|Defensa|Defesa|Защита|الدفاع
+Terfavorit|Top teams|Equipos|Times|Отбори|الفرق
+Pencetak gol|Scorers|Goleadores|Artilheiros|Голмайстори|الهدافون
+Gol klub|Club goals|Goles del club|Gols do clube|Голове за клуб|أهداف النادي
+Kemenangan|Wins|Victorias|Vitórias|Победи|انتصارات
+Klub|Club|Club|Clube|Клуб|النادي
+Manajer|Manager|Técnico|Técnico|Мениджър|المدرب
+Pemain|Player|Jugador|Jogador|Играч|اللاعب
+Poin|Points|Puntos|Pontos|Точки|النقاط
+Divisi|Division|División|Divisão|Дивизия|الدرجة
+Menang|Wins|Victorias|Vitórias|Победи|انتصارات
+Berlangsung|Live|En vivo|Ao vivo|На живо|مباشر
+Turnamen|Tournaments|Torneos|Torneios|Турнири|البطولات
+Hasil akhir|Results|Resultados|Resultados|Резултати|النتائج
+Jadwal|Fixtures|Calendario|Calendário|Програма|الجدول
+Ikuti|Follow|Seguir|Seguir|Следвай|متابعة
+Diikuti|Following|Siguiendo|Seguindo|Следван|تتابع
+Terputus|Interrupted|Interrumpido|Interrompido|Прекъснат|انقطع
+Terkunci|Locked|Cerrada|Fechada|Заключена|مغلقة
+Klasemen lengkap|Full standings|Tabla completa|Tabela completa|Класиране|الترتيب الكامل
+Portal pemain|Player portal|Portal del jugador|Portal do jogador|Портал|بوابة اللاعب
+Profil|Profile|Perfil|Perfil|Профил|الملف الشخصي
+Kredit|Credits|Créditos|Créditos|Автори|حقوق النشر
+Terjangkau|Reachable|Disponible|Disponível|Достъпен|متاح
+Tidak merespons|No response|Sin respuesta|Sem resposta|Без отговор|لا استجابة
+Belum diuji|Not tested|Sin probar|Não testado|Нетестван|لم يُختبر
+Unduh|Download|Descargar|Baixar|Изтегли|تحميل
+Pasang|Install|Instalar|Instalar|Инсталирай|تثبيت
+Terpasang|Installed|Instalado|Instalado|Инсталирано|مثبت
+Copot|Uninstall|Desinstalar|Desinstalar|Премахни|إزالة
+Batalkan|Cancel|Cancelar|Cancelar|Отказ|إلغاء
+Rincian|Details|Detalles|Detalhes|Детайли|التفاصيل
+Perlu|Requires|Requiere|Requer|Изисква|يتطلب
+Pembaruan tersedia|Update available|Actualización disponible|Atualização disponível|Нова версия|تحديث متوفر
+Katalog tidak tersedia|Catalog unavailable|Catálogo no disponible|Catálogo indisponível|Няма достъп до каталог|الدليل غير متاح
+Belum ada paket|No packages|Sin paquetes|Sem pacotes|Няма пакети|لا توجد حزم
+Paket opsional|Optional packs|Paquetes opcionales|Pacotes opcionais|Пакети по избор|حزم اختيارية
+Muat ulang|Refresh|Actualizar|Atualizar|Обнови|تحديث`.split(/\r?\n/).map(line=>{const [k,...v]=line.split('|');return [k,v]}));

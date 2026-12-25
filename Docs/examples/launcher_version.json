@@ -1,0 +1,13 @@
+{
+  "minimum_version": "1.3.0",
+  "latest_version": "1.3.0",
+  "download_url": "http://127.0.0.1:8080/releases/1.3.0/Revived.Connect.exe",
+  "size": 15201280,
+  "sha256": "ed0f22695c4255351d479d9bc98b546962bcc33c2ffb78dc8eae7306a8cd5aad",
+  "signature": "ElY9mPOiMEdLMxjG4UZLHNdb+CJ7gcOTGlIcpcpL07zxfbX7tw5nT579EQFYVgKKNi00/wA5MgWMsLo6QKCPpX5t/4aPUyn6d0I6xjQJUs+emUdFtvaAxsc52cZq9m2ixnUKdE3UeNdD6VZj689IuUB6Pufc/NuDtsg9Xd+H1ALUnCR7gcX0C+4P3hU5l2n+5QuZyTuLCqcGhsnxReHIWAoMMGtBOTdcsH1X2WOXc7kzzupqteoFedhiDlLQ2Ihn55MNTGBbeoTRJQnvYoQrNN1JQOJB4N/cPlfHsW7RISv7xPSDuZfNcwA7fIQJHCst7Zz39u5VfGrQmhLOaFhKH2v8xN1Ebx3RzEh+wikpF/bD54Vipnr2Sb53ALfCEFJfzcIuxkHgnaXAAgDzHEoiIxnQaDNnUs8U9LJWFMChV+mZezpPBMyM7s0m/oWlaBwd3mx+3abt4sIpcwiM4Hr7Wr9BtW4wIK2ooKBYhYtPDuYfJonxs9HWX4DJcSn8UlxI",
+  "changelog": [
+    "Jeda, lanjut otomatis dan pindah mirror",
+    "Verify & Repair dengan konfirmasi",
+    "Pembaruan launcher bertanda tangan dan pemeriksaan versi 24 jam"
+  ]
+}
