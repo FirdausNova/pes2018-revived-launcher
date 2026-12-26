@@ -84,6 +84,13 @@ internal static class WebApi {
         return ParseLauncherRelease(body);
     }
 
+    internal static async Task<object[]> ReadItemsFeed(string url,CancellationToken token){
+        var doc=await GetEnvelope(url,token,6).ConfigureAwait(false);
+        if(!doc.TryGetValue("items",out object rows)||!(rows is object[] list)||list.Any(item=>!(item is Dictionary<string,object>)))
+            return null;
+        return list.Take(500).ToArray();
+    }
+
     internal static async Task<object[]> ReadStatusFeed(string url,CancellationToken token){
         var doc=await GetEnvelope(url,token,6).ConfigureAwait(false);
         string state=doc.TryGetValue("status",out object st)?Convert.ToString(st,CultureInfo.InvariantCulture):"";

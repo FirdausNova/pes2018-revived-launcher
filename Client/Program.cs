@@ -246,6 +246,15 @@ internal partial class Shell: Form {
                     status.online=false;
                     if(!has('offline')||!has('disconnect'))return 'Offline after Connect';
                     game=originalGame;status=originalStatus;packages=window.beforeTransferTest.packages;
+                    game={...originalGame,community:false};
+                    go(6);
+                    if(document.querySelector('[data-go=""1""]').hidden||document.querySelector('[data-go=""2""]').hidden)return 'Nav hidden';
+                    if(panel.querySelectorAll('.dash18 .panel18').length!==2)return 'Activity cards';
+                    go(1);
+                    if(panel.querySelector('.filters')||!panel.querySelector('.line'))return 'Results-only Matches';
+                    go(2);
+                    if(panel.querySelector('.filters')||!panel.querySelector('.stand tbody tr'))return 'Divisions-only Rankings';
+                    game=originalGame;
                     go(2);
                     if(!document.querySelector('[data-act=""league:1""][aria-pressed=true]'))return 'PvP';
                     s.league=2;draw();
@@ -301,7 +310,7 @@ internal partial class Shell: Form {
         try{ Game();Send("status",await Task.Run(()=>Network.Probe(cfg))); }
         finally {testing=false;Send("checking",false);}
     }
-    static readonly string[] CommunityFeedKeys={"lobbies","live","results","rankings","leaderboards","competitions","pvp","vscom"};
+    static readonly string[] CommunityFeedKeys={"live","leaderboards","competitions","pvp","vscom"};
     async Task Feeds(){
         if(fetching)return;
         fetching=true;
@@ -313,6 +322,7 @@ internal partial class Shell: Form {
                 try{
                     result=pair.Key=="status"?await WebApi.ReadStatusFeed(pair.Value,lifetime.Token)
                         :pair.Key=="news"?await WebApi.ReadChangelogFeed(pair.Value,lifetime.Token)
+                        :(pair.Key=="lobbies"||pair.Key=="results"||pair.Key=="rankings")?await WebApi.ReadItemsFeed(pair.Value,lifetime.Token)
                         :await Network.ReadFeed(pair.Value,lifetime.Token);
                 }catch{}
                 Send("feed",new{name=pair.Key,items=result});

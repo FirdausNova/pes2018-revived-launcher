@@ -15,7 +15,7 @@ const btn=(a,l,c='minor',dis=false)=>'<button data-act="'+h(a)+'" class="'+c+'" 
 const filters=(name,items,cls='filters')=>'<div class="'+cls+'">'+items.map((l,i)=>'<button data-act="'+name+':'+i+'" aria-pressed="'+(s[name]===i)+'">'+h(tr(l))+'</button>').join('')+'</div>';
 const row=(a,b,c)=>'<div class="line"><div>'+a+(b?'<p>'+b+'</p>':'')+'</div>'+c+'</div>';
 const fmt=v=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'}):'';
-const communityFeeds=new Set(['lobbies','live','results','rankings','leaderboards','competitions','pvp','vscom']);
+const communityFeeds=new Set(['live','leaderboards','competitions','pvp','vscom']);
 const empty=(name,str='Belum ada data')=>'<p class="desc">'+tr(communityFeeds.has(name)&&game.community===false?'Belum tersedia':feed[name]===undefined?'Memuat…':feed[name]===null?'Data belum tersedia':str)+'</p>';
 function toast(v){
  clearTimeout(notice);$('.msg span').textContent=v;$('.msg').hidden=!v;
@@ -26,7 +26,7 @@ function decorate(){
  app.dir=lang==='ar'?'rtl':'ltr';
  for(const b of document.querySelectorAll('.rail18 button')){
   const idx=+b.dataset.go;
-  b.hidden=game.community===false&&(idx===1||idx===2);
+  b.hidden=false;
   b.setAttribute('aria-current',idx===s.page?'page':'false');
   b.lastChild.textContent=tr(labels[idx]);
  }
@@ -127,18 +127,20 @@ function board(){
  const lobbies=(feed.lobbies||[]).slice(0,5).map(x=>'<div class="mini18"><span>'+h(x.name)+'<small>'+h(x.mode)+(x.locked?' · '+tr('Terkunci'):'')+'</small></span>'+h(x.players)+' / '+h(x.capacity)+'</div>').join('');
  const games=latest().slice(0,5).map(x=>mini(x.home,score(x.score)||'Live',x.away+(Number.isInteger(x.minute)?' · '+x.minute+'′':''),true)).join('');
  const results=(feed.results||[]).filter(validPair).slice(0,6).map(x=>mini(x.home,x.status==='interrupted'?tr('Terputus'):score(x.score)||'—',x.away)).join('');
+ const hasComm=game.community!==false;
  return '<div class="metrics18">'+['Pemain online','Lobi aktif','Laga live','Divisi Online'].map((l,i)=>'<div><b>'+h(Number.isInteger(counts[i])?counts[i]:'—')+'</b><span>'+tr(l)+'</span></div>').join('')+'</div>'+
- (game.community===false?'<p class="desc">'+tr('Belum tersedia')+'</p>':
  '<div class="dash18">'+
- card('Lobi aktif',lobbies||empty('lobbies'))+card('Laga langsung',games?games+btn('to:1',tr('Laga')+' →','footlink'):empty('live'))+
+ card('Lobi aktif',lobbies||empty('lobbies'))+(hasComm?card('Laga langsung',games?games+btn('to:1',tr('Laga')+' →','footlink'):empty('live')):'')+
  card('Hasil terbaru',results?results+btn('results',tr('Hasil akhir')+' →','footlink'):empty('results'))+
- card('Pengguna',filters('usercat',['Teraktif','Gol','Bertahan'])+top(['active','goals','defence'][s.usercat]))+
- card('Tim & pemain',filters('teamcat',['Terfavorit','Gol','Assist'])+top(['teams','scorers','assists'][s.teamcat]))+'</div>')
+ (hasComm?card('Pengguna',filters('usercat',['Teraktif','Gol','Bertahan'])+top(['active','goals','defence'][s.usercat]))+
+ card('Tim & pemain',filters('teamcat',['Terfavorit','Gol','Assist'])+top(['teams','scorers','assists'][s.teamcat])):'')+'</div>'
 }
 const clubCats=['teamGoals','scorers','assists','wins'];
 function ranking(){
- const k=['rankings','pvp','vscom'][s.league],div=!s.league;
- let out=filters('league',['Divisi Online','myClub · PvP','myClub · VS COM']);
+ const hasComm=game.community!==false;
+ const activeLeague=hasComm?s.league:0;
+ const k=['rankings','pvp','vscom'][activeLeague],div=!activeLeague;
+ let out=hasComm?filters('league',['Divisi Online','myClub · PvP','myClub · VS COM']):'';
  if(!div)out+=filters('rank',['Gol klub','Pencetak gol','Assist','Kemenangan'],'cats18');
  const list=(feed[k]||[]).filter(x=>div?x.player&&Number.isFinite(x.rank):x.metric===clubCats[s.rank]&&x.name&&Number.isFinite(x.value)).sort((a,b)=>div?a.rank-b.rank:b.value-a.value);
  const cols=div?['Pengguna','Divisi','Poin']:[['Klub','Manajer','Gol'],['Pemain','Klub','Gol'],['Pemain','Klub','Assist'],['Manajer','Klub','Menang']][s.rank];
@@ -155,17 +157,19 @@ function ranking(){
  return out+btn('rankings',tr('Klasemen lengkap')+' ↗')
 }
 function matches(){
- const k=['live','competitions','results'][s.section];
- const toolbar=filters('section',['Berlangsung','Turnamen','Hasil akhir']);
+ const hasComm=game.community!==false;
+ const activeSection=hasComm?s.section:2;
+ const k=['live','competitions','results'][activeSection];
+ const toolbar=hasComm?filters('section',['Berlangsung','Turnamen','Hasil akhir']):'';
  const rows=(feed[k]||[]).map((x,i)=>{
-  if(s.section===1){
+  if(activeSection===1){
    const key='fav:'+(x.id||x.name);
    const more=[...(x.qualifiers||[]),...(x.playoffs||[]).flatMap(y=>Array.isArray(y?.matches)?y.matches:[]),...(x.results||[])].filter(validPair);
    return row(h(x.name),[text(x.phase)||x.status,fmt(x.nextMatch||x.startsAt)].filter(Boolean).map(h).join(' · '),btn('fav:'+i,memo(key)==='1'?'★ '+tr('Diikuti'):'☆ '+tr('Ikuti')))+
     (more.length?'<details><summary>'+tr('Jadwal')+'</summary>'+more.map(y=>row(h(y.home)+' vs '+h(y.away),h(fmt(y.startsAt)),h(score(y.score)||'—'))).join('')+'</details>':'');
   }
   if(!validPair(x))return '';
-  let detail=[x.mode,s.section===2?fmt(x.playedAt):Number.isInteger(x.minute)?x.minute+'′':tr('Berlangsung'),score(x.penalties)?'PK '+score(x.penalties):''].filter(Boolean);
+  let detail=[x.mode,activeSection===2?fmt(x.playedAt):Number.isInteger(x.minute)?x.minute+'′':tr('Berlangsung'),score(x.penalties)?'PK '+score(x.penalties):''].filter(Boolean);
   const hl=assetSrc(x.homeLogo,'club',x.homeTeamId),al=assetSrc(x.awayLogo,'club',x.awayTeamId);
   return row(cellWithIcon(x.home,hl,false)+' vs '+cellWithIcon(x.away,al,false),detail.map(h).join(' · '),'<strong>'+h(x.status==='interrupted'?tr('Terputus'):score(x.score)||'—')+'</strong>')
  }).join('');
@@ -303,8 +307,8 @@ window.chrome.webview.addEventListener('message',e=>{
 });
 setInterval(()=>{
  if(document.hidden)return;
- if(Date.now()-(times.live||0)>45000){feed.live=null;draw()}
+ if(game.community!==false&&Date.now()-(times.live||0)>45000){feed.live=null;draw()}
  send('refresh')
 },30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Date.now()-(times.live||0)>45000){feed.live=null;draw()}send('refresh')}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(game.community!==false&&Date.now()-(times.live||0)>45000){feed.live=null;draw()}send('refresh')}});
 draw();send('ready');

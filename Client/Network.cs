@@ -40,12 +40,16 @@ internal sealed class Config {
         return c;
     }
     public Dictionary<string,string> Endpoints(){
+        string api=webApi.TrimEnd('/');
         var map=new Dictionary<string,string>{
-            {"status",webApi.TrimEnd('/')+"/status"},
-            {"news",news}
+            {"status",api+"/status"},
+            {"news",news},
+            {"lobbies",api+"/lobbies"},
+            {"results",api+"/results"},
+            {"rankings",api+"/rankings"}
         };
         if(HasCommunity){
-            foreach(var key in "lobbies live results rankings leaderboards competitions".Split(' '))map[key]=community.TrimEnd('/')+"/"+key;
+            foreach(var key in "live leaderboards competitions".Split(' '))map[key]=community.TrimEnd('/')+"/"+key;
             foreach(var key in new[]{"pvp","vscom"})map[key]=community.TrimEnd('/')+"/myclub/"+key;
         }
         return map;
