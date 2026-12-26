@@ -12,9 +12,9 @@ This document describes the HTTP contracts used by the `Release/1.3.0` executabl
 | `stunPort` | `3478` | STUN UDP port |
 | `relayPort` | `15000` | GameRelay port displayed on the Connection tab |
 | `portal` | `http://127.0.0.1:4321` | Astro web portal. Opens `/id/account/` and `/id/rankings/` in the browser |
-| `webApi` | `http://127.0.0.1:8080/api/web/v1` | Base URL for `/api/web/v1/*` (`/status`, `/launcher`, `/changelog`, `/rankings`, `/results`, `/lobbies`) — includes the server port |
+| `webApi` | `http://127.0.0.1:8080/api/web/v1` | Base URL for `/api/web/v1/*` (`/status`, `/launcher`, `/changelog`, `/rankings`, `/results`, `/lobbies`, `/live`, `/competitions`, `/leaderboards`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`) |
 | `news` | `http://127.0.0.1:8080/api/web/v1/changelog` | Changelog and announcements feed URL |
-| `community` | `""` (disabled) | Optional base URL for future public community feeds (`/live`, `/leaderboards`, `/competitions`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`). Empty string disables those optional requests and hides their UI sections |
+| `community` | `http://127.0.0.1:8080/api/web/v1` | Base URL for community feeds & PNG assets (`/live`, `/leaderboards`, `/competitions`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`). Empty string disables those sections in the UI |
 | `launcherVersion` | `http://127.0.0.1:8080/api/web/v1/launcher` | Launcher version policy and EXE update metadata |
 | `manifest` | `http://127.0.0.1:8080/dlc/patch_manifest.json` | CPK patch catalog |
 | `requireCatalogForOnline` | `false` | When `true`, online Play requires a successfully fetched catalog for the session |
@@ -22,7 +22,7 @@ This document describes the HTTP contracts used by the `Release/1.3.0` executabl
 
 Place `Revived.json` next to the EXE. Close the launcher, edit the configuration, and reopen it. Without this file, the EXE falls back to the embedded defaults. Update each service URL individually when migrating hosts — changing `server` alone does not rewrite explicit `portal`, `webApi`, `news`, `launcherVersion`, `manifest`, or `community` URLs.
 
-**Suggested backend rollout order.** Verify `/health`, `GET /api/web/v1/launcher`, `GET /api/web/v1/status`, `GET /api/web/v1/changelog`, `GET /api/web/v1/rankings`, `GET /api/web/v1/results`, and `GET /api/web/v1/lobbies` first. Leave `community` empty (`""`) until the remaining optional community feeds (`live`, `leaderboards`, `competitions`, `myclub/pvp`, `myclub/vscom`, `assets/*`) are implemented on the server. Never place public feeds behind admin routes that require authentication tokens.
+**Suggested backend rollout order.** All public feeds and CPK asset endpoints (`/health`, `/api/web/v1/launcher`, `/status`, `/changelog`, `/rankings`, `/results`, `/lobbies`, `/live`, `/competitions`, `/leaderboards`, `/myclub/pvp`, `/myclub/vscom`, and `/assets/(club|player)/<id>.png`) are served by `pes18_server/http_web_api.py`. Configure `server.pes_game_dir` (or `PES18_GAME_DIR`) on the server to enable club emblems and player portraits. Never place public feeds behind admin routes that require authentication tokens.
 
 **Deployment notes.** Always use addresses reachable from players' PCs (`127.0.0.1` resolves to the player's own machine). Check `public_host` in the game server configuration. HOSTS only maps domain names to IP addresses and does not remap HTTP ports. If the game expects port 80, ensure your HTTP server or reverse proxy listens on port 80. The launcher does not modify server configuration.
 
@@ -41,12 +41,12 @@ All paths are relative to `community` unless marked as a full URL or game server
 | `GET /api/web/v1/lobbies` | [lobbies](examples/lobbies.json) | Active rooms and capacity (`{"ok": true, "items": [...]}`) | Served by `pes18_server/http_web_api.py` |
 | `GET /dlc/patch_manifest.json` | [patch_manifest](examples/patch_manifest.json) | CPK catalog | Served by Python server when published |
 | `GET /dlc/<name>.cpk` | CPK binary | Direct patch download | Served by Python server |
-| `GET <community>/live` *(disabled when `community` is `""`)* | [live](examples/live.json) | In-progress matches | Planned (optional community API) |
-| `GET <community>/competitions` *(disabled when `community` is `""`)* | [competitions](examples/competitions.json) | Tours, cups, qualifiers, knockouts | Planned (optional community API) |
-| `GET <community>/leaderboards` *(disabled when `community` is `""`)* | [leaderboards](examples/leaderboards.json) | Top users, clubs, and footballers | Planned (optional community API) |
-| `GET <community>/myclub/pvp` *(disabled when `community` is `""`)* | [PvP](examples/myclub/pvp.json) | myClub PvP rankings | Planned (optional community API) |
-| `GET <community>/myclub/vscom` *(disabled when `community` is `""`)* | [VS COM](examples/myclub/vscom.json) | myClub VS COM rankings | Planned (optional community API) |
-| `GET <community>/assets/(club\|player)/<id>.png` *(disabled when `community` is `""`)* | PNG | Club crests & player portraits | Planned (optional community API) |
+| `GET /api/web/v1/live` | [live](examples/live.json) | In-progress matches (`{"ok": true, "items": [...]}`) | Served by `pes18_server/http_web_api.py` |
+| `GET /api/web/v1/competitions` | [competitions](examples/competitions.json) | Tours, cups, qualifiers, knockouts (`{"ok": true, "items": [...]}`) | Served by `pes18_server/http_web_api.py` |
+| `GET /api/web/v1/leaderboards` | [leaderboards](examples/leaderboards.json) | Top users, clubs, and footballers (`{"ok": true, "items": [...]}`) | Served by `pes18_server/http_web_api.py` |
+| `GET /api/web/v1/myclub/pvp` | [PvP](examples/myclub/pvp.json) | myClub PvP rankings (`{"ok": true, "items": [...]}`) | Served by `pes18_server/http_web_api.py` |
+| `GET /api/web/v1/myclub/vscom` | [VS COM](examples/myclub/vscom.json) | myClub VS COM rankings (`{"ok": true, "items": [...]}`) | Served by `pes18_server/http_web_api.py` |
+| `GET /api/web/v1/assets/(club\|player)/<id>.png` | PNG | Club crests & player portraits from local CPK files | Served by `pes18_server/http_web_api.py` |
 
 ### HTTP rules
 
@@ -249,7 +249,7 @@ In a separate copy of the launcher folder, point three keys in `Revived.json` to
 {
   "httpPort": 18418,
   "webApi": "http://127.0.0.1:18418/api/web/v1",
-  "community": "http://127.0.0.1:18418/api/community/v1"
+  "community": "http://127.0.0.1:18418/api/web/v1"
 }
 ```
 
