@@ -7,7 +7,7 @@
   "portal": "http://127.0.0.1:4321",
   "webApi": "http://127.0.0.1:8080/api/web/v1",
   "news": "http://127.0.0.1:8080/api/web/v1/changelog",
-  "community": "",
+  "community": "http://127.0.0.1:8080/api/web/v1",
   "launcherVersion": "http://127.0.0.1:8080/api/web/v1/launcher",
   "manifest": "http://127.0.0.1:8080/dlc/patch_manifest.json",
   "requireCatalogForOnline": false,

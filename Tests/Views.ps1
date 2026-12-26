@@ -9,7 +9,7 @@ try{
  $cfg.webApi="http://127.0.0.1:$port/api/web/v1"
  $cfg.news="http://127.0.0.1:$port/api/web/v1/changelog"
  $cfg.launcherVersion="http://127.0.0.1:$port/api/web/v1/launcher"
- $cfg.community="http://127.0.0.1:$port/api/community/v1"
+ $cfg.community="http://127.0.0.1:$port/api/web/v1"
  $cfg.manifest="http://127.0.0.1:$port/dlc/patch_manifest.json"
  Copy-Item Docs -Destination $folder.FullName -Recurse
  $fixture=Join-Path $folder.FullName 'Docs\preview-server.cjs'

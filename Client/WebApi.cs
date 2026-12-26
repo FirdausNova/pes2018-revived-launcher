@@ -19,7 +19,36 @@ internal sealed class HttpStatusException:IOException {
         StatusCode=status;ErrorCode=code??"";ErrorMessage=message??"";
     }
 }
+internal readonly struct AssetFetchResult {
+    internal readonly byte[] Bytes;
+    internal readonly bool CacheNegative;
+    internal AssetFetchResult(byte[] bytes,bool cacheNegative){Bytes=bytes;CacheNegative=cacheNegative;}
+}
 internal static class WebApi {
+    internal static async Task<AssetFetchResult> FetchAssetPng(string url,CancellationToken token,int timeoutMs=15000){
+        try{
+            using var cts=CancellationTokenSource.CreateLinkedTokenSource(token);
+            cts.CancelAfter(timeoutMs);
+            using var res=await Network.Http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,cts.Token).ConfigureAwait(false);
+            if(res.StatusCode==HttpStatusCode.NotFound)return new AssetFetchResult(null,true);
+            if(res.StatusCode!=HttpStatusCode.OK)return new AssetFetchResult(null,false);
+            if(res.Content.Headers.ContentLength>524288)return new AssetFetchResult(null,false);
+            using var stream=await res.Content.ReadAsStreamAsync().ConfigureAwait(false);
+            using var reg=cts.Token.Register(stream.Dispose);
+            using var mem=new MemoryStream();
+            byte[] buf=new byte[16384];int n;
+            while((n=await stream.ReadAsync(buf,0,buf.Length,cts.Token).ConfigureAwait(false))>0){
+                if(mem.Length+n>524288)return new AssetFetchResult(null,false);
+                mem.Write(buf,0,n);
+            }
+            var data=mem.ToArray();
+            if(data.Length<24||data[0]!=0x89||data[1]!=0x50||data[2]!=0x4E||data[3]!=0x47)
+                return new AssetFetchResult(null,false);
+            return new AssetFetchResult(data,true);
+        }catch{
+            return new AssetFetchResult(null,false);
+        }
+    }
     static async Task<(HttpStatusCode status,string body)> SendAsync(HttpRequestMessage req,CancellationToken token,int seconds){
         using var c=CancellationTokenSource.CreateLinkedTokenSource(token);
         c.CancelAfter(seconds*1000);

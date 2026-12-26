@@ -35,20 +35,23 @@ static partial class Suite {
         if(len>0){var bodyChars=new char[len];await input.ReadBlockAsync(bodyChars,0,len);}
         string key=routes.ContainsKey(method+" "+url)?method+" "+url:url;
         bool ok=routes.TryGetValue(key,out var file);
+        if(ok&&file.Length>=5&&file[0]==(byte)'!'&&file[1]==(byte)'S'&&file[2]==(byte)'L'&&file[3]==(byte)'O'&&file[4]==(byte)'W'){
+            await Task.Delay(500);file=file.Skip(5).ToArray();
+        }
         string statusLine="200 OK";
         if(!ok){statusLine="404 Not Found";file=B("{}");}
         else if(file.Length>=4&&file[0]==(byte)'!'&&file[1]==(byte)'5'&&file[2]==(byte)'0'&&file[3]==(byte)'3'){statusLine="503 Service Unavailable";file=file.Skip(4).ToArray();}
         else if(file.Length>=4&&file[0]==(byte)'!'&&file[1]==(byte)'4'&&file[2]==(byte)'0'&&file[3]==(byte)'3'){statusLine="403 Forbidden";file=file.Skip(4).ToArray();}
         var head=B("HTTP/1.1 "+statusLine+"\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: "+file.Length+"\r\nConnection: close\r\n\r\n");
-        await stream.WriteAsync(head,0,head.Length);await stream.WriteAsync(file,0,file.Length);
+        try{await stream.WriteAsync(head,0,head.Length);await stream.WriteAsync(file,0,file.Length);}catch(IOException){}
     }
  }
  static async Task Test(){
     var c=Config.Load();
-    Check(c.httpPort==8080&&!c.HasCommunity&&c.webApi.Contains(":8080/api/web/v1")&&c.launcherVersion.Contains(":8080/api/web/v1/launcher")&&c.news.Contains(":8080/api/web/v1/changelog")&&c.manifest.Contains(":8080/dlc/patch_manifest.json"),"Default config uses port 8080, /api/web/v1, and disables community");
+    Check(c.httpPort==8080&&c.HasCommunity&&c.webApi.Contains(":8080/api/web/v1")&&c.community=="http://127.0.0.1:8080/api/web/v1"&&c.launcherVersion.Contains(":8080/api/web/v1/launcher")&&c.news.Contains(":8080/api/web/v1/changelog")&&c.manifest.Contains(":8080/dlc/patch_manifest.json"),"Default config uses port 8080 and /api/web/v1 for all feeds");
     var defaultEndpoints=c.Endpoints();
-    Check(defaultEndpoints.Keys.SequenceEqual(new[]{"status","news","lobbies","results","rankings"}),"Default endpoints expose status, news, lobbies, results, rankings only");
-    Check(defaultEndpoints.Values.All(u=>u.Contains(":8080/api/web/v1/")),"Default endpoints stay on /api/web/v1 and never call /api/community/v1/*");
+    Check(defaultEndpoints.Keys.SequenceEqual(new[]{"status","news","lobbies","results","rankings","live","leaderboards","competitions","pvp","vscom"}),"Default endpoints expose all 10 /api/web/v1 feeds");
+    Check(defaultEndpoints.Values.All(u=>u.Contains(":8080/api/web/v1/")),"All default endpoints stay on /api/web/v1");
     var server=new TcpListener(IPAddress.Loopback,0);server.Start();
     using var stun=new UdpClient(new IPEndPoint(IPAddress.Loopback,0));
     var gate=new TcpListener(IPAddress.Loopback,0);gate.Start();
@@ -56,18 +59,20 @@ static partial class Suite {
     c.httpPort=((IPEndPoint)server.LocalEndpoint).Port;c.stunPort=((IPEndPoint)stun.Client.LocalEndPoint).Port;
     string baseUrl="http://127.0.0.1:"+c.httpPort;
     c.webApi=baseUrl+"/api/web/v1";c.news=baseUrl+"/api/web/v1/changelog";c.launcherVersion=baseUrl+"/api/web/v1/launcher";
-    c.community=baseUrl+"/api/community/v1";c.manifest=baseUrl+"/dlc/patch_manifest.json";
+    c.community=baseUrl+"/api/web/v1";c.manifest=baseUrl+"/dlc/patch_manifest.json";
     var files=new Dictionary<string,byte[]>();
     files["/health"]=File.ReadAllBytes("../Docs/examples/health.json");
     files["/api/web/v1/status"]=File.ReadAllBytes("../Docs/examples/status.json");
     files["/api/web/v1/changelog"]=File.ReadAllBytes("../Docs/examples/changelog.json");
-    foreach(string k in new[]{"lobbies","results","rankings"})
-        files["/api/web/v1/"+k]=File.ReadAllBytes("../Docs/examples/"+k+".json");
     foreach(var e in c.Endpoints()){
-        if(e.Key=="status"||e.Key=="news"||e.Key=="lobbies"||e.Key=="results"||e.Key=="rankings")continue;
+        if(e.Key=="status"||e.Key=="news")continue;
         string path=new Uri(e.Value).AbsolutePath;
-        files[path]=File.ReadAllBytes("../Docs/examples"+path.Replace("/api/community/v1","")+".json");
+        files[path]=File.ReadAllBytes("../Docs/examples"+path.Replace("/api/web/v1","")+".json");
     }
+    var fakePng=new byte[]{0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A}.Concat(new byte[32]).ToArray();
+    files["/api/web/v1/assets/club/109.png"]=fakePng;
+    files["/api/web/v1/assets/club/503.png"]=B("!503{\"ok\":false}");
+    files["/api/web/v1/assets/club/999.png"]=B("!SLOW").Concat(fakePng).ToArray();
     var packs=new List<Pack>();
     foreach(string name in new[]{"club.cpk","roster.cpk","field.cpk","bad.cpk"}){
         var data=B("CPK "+name);
@@ -89,9 +94,10 @@ static partial class Suite {
     Check(newsFeed.Length==2,"Wrapped /api/web/v1/changelog");
     files["/api/web/v1/changelog"]=B("{\"ok\":true,\"items\":[],\"announcements\":[]}");
     Check((await WebApi.ReadChangelogFeed(c.news,CancellationToken.None)).Length==0,"Empty changelog");
-    foreach(string k in new[]{"lobbies","results","rankings"}){
-        var feedRows=await WebApi.ReadItemsFeed(c.webApi+"/"+k,CancellationToken.None);
-        Check(feedRows!=null&&feedRows.Length>0,"Wrapped /api/web/v1/"+k);
+    foreach(var e in c.Endpoints()){
+        if(e.Key=="status"||e.Key=="news")continue;
+        var feedRows=await WebApi.ReadItemsFeed(e.Value,CancellationToken.None);
+        Check(feedRows!=null&&feedRows.Length>0,"Wrapped "+e.Key);
     }
     files["/api/web/v1/lobbies"]=B("{\"ok\":true,\"items\":[]}");
     Check((await WebApi.ReadItemsFeed(c.webApi+"/lobbies",CancellationToken.None)).Length==0,"Empty /api/web/v1/lobbies");
@@ -99,11 +105,17 @@ static partial class Suite {
     try{await WebApi.ReadItemsFeed(c.webApi+"/lobbies",CancellationToken.None);throw new Exception("ok:false accepted");}catch(InvalidDataException){}
     files["/api/web/v1/lobbies"]=B("!503{\"ok\":false,\"error\":{\"code\":\"UNAVAILABLE\",\"message\":\"down\"}}");
     try{await WebApi.ReadItemsFeed(c.webApi+"/lobbies",CancellationToken.None);throw new Exception("503 accepted");}catch(HttpStatusException ex){Check(ex.StatusCode==HttpStatusCode.ServiceUnavailable,"503 status");}
-    foreach(var e in c.Endpoints()){
-        if(e.Key=="status"||e.Key=="news"||e.Key=="lobbies"||e.Key=="results"||e.Key=="rankings")continue;
-        Check((await Network.ReadFeed(e.Value,CancellationToken.None)).Length>0,e.Key);
-    }
-    Console.WriteLine("Passed: local health, TCP, STUN, /api/web/v1 status/changelog/rankings/results/lobbies, and optional community feeds");
+    var okAsset=await WebApi.FetchAssetPng(c.webApi+"/assets/club/109.png",CancellationToken.None,3000);
+    Check(okAsset.Bytes!=null&&okAsset.Bytes.SequenceEqual(fakePng)&&okAsset.CacheNegative,"Valid PNG asset fetched");
+    var notFoundAsset=await WebApi.FetchAssetPng(c.webApi+"/assets/club/404.png",CancellationToken.None,3000);
+    Check(notFoundAsset.Bytes==null&&notFoundAsset.CacheNegative,"404 asset may be negative-cached");
+    var err503Asset=await WebApi.FetchAssetPng(c.webApi+"/assets/club/503.png",CancellationToken.None,3000);
+    Check(err503Asset.Bytes==null&&!err503Asset.CacheNegative,"503 asset must not be cached as 404");
+    var slowTimeout=await WebApi.FetchAssetPng(c.webApi+"/assets/club/999.png",CancellationToken.None,120);
+    Check(slowTimeout.Bytes==null&&!slowTimeout.CacheNegative,"Slow/timed-out asset must not be cached as 404");
+    var slowRetry=await WebApi.FetchAssetPng(c.webApi+"/assets/club/999.png",CancellationToken.None,3000);
+    Check(slowRetry.Bytes!=null&&slowRetry.Bytes.SequenceEqual(fakePng),"Retry after slow timeout succeeds");
+    Console.WriteLine("Passed: local health, TCP, STUN, all /api/web/v1 feeds, and asset timeout/cache rules");
     string game=AppDomain.CurrentDomain.BaseDirectory,dir=Path.Combine(game,"download");
     Directory.CreateDirectory(dir);
     File.Copy(Path.Combine(game,"Suite.exe"),Path.Combine(game,"PES2018.exe"));

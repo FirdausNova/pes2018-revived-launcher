@@ -127,18 +127,24 @@ internal partial class Shell: Form {
                 var key=url.StartsWith(Root,StringComparison.Ordinal)?url.Substring(Root.Length):"";
                 if(AssetRoute.IsMatch(key)){
                     if(assetCache.TryGetValue(key,out byte[] hit)){
-                        a.Response=hit==null?env.CreateWebResourceResponse(null,404,"Not Found",""):
+                        a.Response=hit==null?env.CreateWebResourceResponse(null,404,"Not Found","Cache-Control: no-store"):
                             env.CreateWebResourceResponse(new MemoryStream(hit),200,"OK","Content-Type: image/png\r\nCache-Control: public, max-age=86400");
                         return;
                     }
                     var deferral=a.GetDeferral();
                     try{
-                        byte[] png=await FetchAssetPng(key);
-                        if(assetCache.Count<512)assetCache[key]=png;
-                        a.Response=png==null?env.CreateWebResourceResponse(null,404,"Not Found",""):
-                            env.CreateWebResourceResponse(new MemoryStream(png),200,"OK","Content-Type: image/png\r\nCache-Control: public, max-age=86400");
+                        var fetched=await FetchAssetPng(key);
+                        if(fetched.Bytes!=null){
+                            if(assetCache.Count<512)assetCache[key]=fetched.Bytes;
+                            a.Response=env.CreateWebResourceResponse(new MemoryStream(fetched.Bytes),200,"OK","Content-Type: image/png\r\nCache-Control: public, max-age=86400");
+                        }else if(fetched.CacheNegative){
+                            if(assetCache.Count<512)assetCache[key]=null;
+                            a.Response=env.CreateWebResourceResponse(null,404,"Not Found","Cache-Control: no-store");
+                        }else{
+                            a.Response=env.CreateWebResourceResponse(null,503,"Service Unavailable","Cache-Control: no-store");
+                        }
                     }catch{
-                        a.Response=env.CreateWebResourceResponse(null,404,"Not Found","");
+                        a.Response=env.CreateWebResourceResponse(null,503,"Service Unavailable","Cache-Control: no-store");
                     }finally{deferral.Complete();}
                     return;
                 }
@@ -274,16 +280,10 @@ internal partial class Shell: Form {
         }catch(Exception ex){File.WriteAllText(Path.Combine(Program.Data,"fatal.txt"),ex.ToString());Environment.ExitCode=1;}
         finally{Close();}
     }
-    async Task<byte[]> FetchAssetPng(string key){
-        if(!cfg.HasCommunity)return null;
-        using var cts=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        cts.CancelAfter(4000);
-        using var res=await Network.Http.GetAsync(cfg.community.TrimEnd('/')+"/"+key,HttpCompletionOption.ResponseHeadersRead,cts.Token).ConfigureAwait(false);
-        if(res.StatusCode!=HttpStatusCode.OK)return null;
-        if(res.Content.Headers.ContentLength>524288)return null;
-        var data=await res.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-        if(data.Length<24||data.Length>524288||data[0]!=0x89||data[1]!=0x50||data[2]!=0x4E||data[3]!=0x47)return null;
-        return data;
+    Task<AssetFetchResult> FetchAssetPng(string key){
+        string assetBase=cfg.HasCommunity?cfg.community:cfg.webApi;
+        if(string.IsNullOrWhiteSpace(assetBase))return Task.FromResult(new AssetFetchResult(null,false));
+        return WebApi.FetchAssetPng(assetBase.TrimEnd('/')+"/"+key,lifetime.Token,15000);
     }
     void Send(string kind,object data){
         if(!lifetime.IsCancellationRequested && !view.IsDisposed && view.CoreWebView2!=null)
@@ -322,8 +322,7 @@ internal partial class Shell: Form {
                 try{
                     result=pair.Key=="status"?await WebApi.ReadStatusFeed(pair.Value,lifetime.Token)
                         :pair.Key=="news"?await WebApi.ReadChangelogFeed(pair.Value,lifetime.Token)
-                        :(pair.Key=="lobbies"||pair.Key=="results"||pair.Key=="rankings")?await WebApi.ReadItemsFeed(pair.Value,lifetime.Token)
-                        :await Network.ReadFeed(pair.Value,lifetime.Token);
+                        :await WebApi.ReadItemsFeed(pair.Value,lifetime.Token);
                 }catch{}
                 Send("feed",new{name=pair.Key,items=result});
             });
