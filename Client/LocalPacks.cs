@@ -53,7 +53,8 @@ internal sealed partial class PatchManager {
                 bool Matches(FileInfo f,Pack expected)=>f.Length==expected.size&&CachedDigest(f,expected.sha256!=null,token)==expected.Digest;
                 var row=new LocalPack{Name=p.name,exists=file!=null,listed=names.Contains(p.name),Index=Hash(bytes)};
                 row.identical=file!=null&&Matches(file,p);
-                row.conflict=old==null&&file!=null&&!row.identical;
+                bool adopted=state.origins.Any(x=>SameName(x.name,p.name)&&x.adopted&&x.backup==null);
+                row.conflict=(old==null||adopted)&&file!=null&&!row.identical;
                 if(row.conflict)row.Original=CachedDigest(file,true,token);
                 row.damaged=old!=null&&(!row.listed||file==null||!Matches(file,old));
                 row.duplicates=files.Where(f=>f!=file&&Matches(f,p)).Select(f=>f.Name).ToArray();
@@ -67,6 +68,8 @@ internal sealed partial class PatchManager {
         CheckGameClosed();
         var row=ScanLocal(folder,new[]{pack},token,false)[pack.name];
         if(row.damaged)throw new RepairNeededException(pack.name);
+        var record=ReadState(Path.Combine(folder,"download"));
+        if(record.packs.Count>0&&record.listHash!=row.Index)throw new IOException("Daftar CPK berubah. Perubahan manual dipertahankan.");
         return row;
     }
 }

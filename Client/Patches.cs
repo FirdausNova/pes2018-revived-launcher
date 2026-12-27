@@ -306,7 +306,8 @@ internal sealed partial class PatchManager {
         bool add=!remove&&!update;
         adopt=add&&adopt;
         bool overwrite=add&&!adopt&&File.Exists(file);
-        if(overwrite&&(approved?.Original==null||!SameName(approved.Name,id)||approved.Index!=Hash(before)))throw new IOException("Nama file bentrok dengan patch lama.");
+        bool replaceAdopted=update&&old.Digest!=pack.Digest&&origin?.adopted==true&&origin.backup==null;
+        if((overwrite||replaceAdopted)&&(approved?.Original==null||!SameName(approved.Name,id)||approved.Index!=Hash(before)))throw new IOException("Nama file bentrok dengan patch lama.");
         if(add&&approved?.Original!=null&&!overwrite)throw new IOException("File berubah setelah diperiksa.");
         if(add&&(slot>=0||adopt||overwrite)){
             origin=new LocalOrigin{name=id,adopted=adopt,replacedEntry=overwrite,entry=slot<0?null:Convert.ToBase64String(before,offset,48)};
@@ -366,11 +367,11 @@ internal sealed partial class PatchManager {
                 if(FileHash(temp)!=origin.digest)throw new IOException("File berubah setelah diperiksa.");
             }else if(!remove&&!adopt&&(!update||replace)){File.Copy(Cache(pack),temp);Verify(temp,pack);}
             if(adopt||remove)Verify(file,pack);
-            if(overwrite&&FileHash(file)!=approved.Original)throw new IOException("File berubah setelah diperiksa.");
+            if((overwrite||replaceAdopted)&&FileHash(file)!=approved.Original)throw new IOException("File berubah setelah diperiksa.");
             if(update&&replace)Verify(file,old);
-            if(overwrite||update&&replace&&origin?.adopted==true&&origin.backup==null){
+            if(overwrite||replaceAdopted){
                 origin.backup=vaultId;
-                origin.digest=overwrite?approved.Original:FileHash(file);
+                origin.digest=approved.Original;
             }
             if(!File.ReadAllBytes(path).SequenceEqual(before))throw new IOException("Daftar CPK berubah saat proses.");
             CheckGameClosed();

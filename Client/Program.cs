@@ -312,7 +312,39 @@ internal partial class Shell: Form {
     void Game(){
         Send("game",new{folder,found=Found,strict=cfg.requireCatalogForOnline,community=cfg.HasCommunity,ip=cfg.server,port=cfg.httpPort,gate=cfg.gatePort,stun=cfg.stunPort,relay=cfg.relayPort,backup=Network.HasBackup()});
     }
-    void Packages()=>Send("packages",patches.List(folder));
+    CancellationTokenSource localScan;
+    void Packages(){
+        Send("packages",patches.List(folder));
+        localScan?.Cancel();
+        if(Found)_=ScanPackages(folder,patches.CatalogSnapshot());
+    }
+    async Task ScanPackages(string gameFolder,Pack[] catalog){
+        using var scan=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        localScan=scan;
+        try{
+            var rows=await Task.Run(()=>patches.ScanLocal(gameFolder,catalog,scan.Token),scan.Token);
+            if(!scan.IsCancellationRequested)Send("localPacks",rows);
+        }catch{
+            if(!scan.IsCancellationRequested)Send("localPacks",null);
+        }finally{if(localScan==scan)localScan=null;}
+    }
+    async Task<bool> AskLocal(string message,string name){
+        string result=await view.CoreWebView2.ExecuteScriptAsync("tr("+Program.Json.Serialize(message)+")");
+        string prompt=Program.Json.Deserialize<string>(result);
+        return !string.IsNullOrWhiteSpace(prompt)&&Confirm(prompt+"\n\n"+name);
+    }
+    async Task InstallLocal(string id){
+        preparing=true;
+        try{
+            var pack=patches.Get(id);
+            var row=await Task.Run(()=>patches.CheckLocal(folder,pack,lifetime.Token));
+            if(row.conflict){Packages();return;}
+            if(row.duplicates.Length>0&&!await AskLocal("Duplikat ditemukan. Lanjutkan?",string.Join("\n",row.duplicates)))return;
+            if(!await AskLocal(row.identical?"Daftarkan file yang sudah ada?":"Pasang paket ini?",id))return;
+            findings=null;Send("scan",null);
+            await Modify(()=>patches.Apply(folder,id,false,adopt:row.identical));
+        }finally{preparing=false;}
+    }
     bool PickGame(){
         using var picker=new OpenFileDialog{Title="Pilih PES2018.exe",Filter="PES 2018|PES2018.exe",CheckFileExists=true,RestoreDirectory=true};
         if(Found)picker.InitialDirectory=folder;
@@ -369,14 +401,14 @@ internal partial class Shell: Form {
             if(changing||launching||preparing)return;
             if(initializing&&command!="ready"&&command!="offline"){Notify("Launcher sedang menyiapkan sesi.");return;}
             if(command=="cancel"||command=="pause"){StopJob(command=="cancel");return;}
-            if(job!=null&&transfer==null&&new[]{"download","required","update","install","remove","folder","repair","verify"}.Contains(command)){
+            if(job!=null&&transfer==null&&new[]{"download","replace","required","update","install","remove","folder","repair","verify"}.Contains(command)){
                 Notify("Lanjutkan atau batalkan antrean tersimpan dahulu.");return;
             }
             if(transfer!=null&&command=="catalog")return;
             if(transfer!=null&&command!="refresh"&&command!="check"){
                 Notify("Tunggu proses patch selesai.");return;
             }
-            if(catalogLoading&&(command=="resume"||command=="verify"||command=="repair"||command=="download"||command=="install"||command=="remove"||command=="update"||command=="play"||command=="required")){
+            if(catalogLoading&&(command=="resume"||command=="verify"||command=="repair"||command=="download"||command=="replace"||command=="install"||command=="remove"||command=="update"||command=="play"||command=="required")){
                 Notify("Tunggu pemeriksaan katalog selesai.");return;
             }
             switch(command){
@@ -410,14 +442,16 @@ internal partial class Shell: Form {
                     await Modify(()=>Network.Change(cfg,undo));
                     await Check();break;
 
-                case "download":case "update":case "required":
+                case "download":case "replace":case "update":case "required":
                     await Transfer(command,id);break;
-                case "install":case "remove":
+                case "install":
+                    if(Found)await InstallLocal(id);
+                    break;
+                case "remove":
                     if(!Found||transfer!=null)return;
-                    bool remove=command=="remove";
                     string name=patches.Title(id);
-                    if(!Confirm((remove?"Copot ":"Pasang ")+name+"?\n"+folder+"\nTutup game lebih dulu. File yang diubah akan dicadangkan."))return;
-                    findings=null;Send("scan",null);await Modify(()=>patches.Apply(folder,id,remove));break;
+                    if(!Confirm("Copot "+name+"?\n"+folder+"\nTutup game lebih dulu. File yang diubah akan dicadangkan."))return;
+                    findings=null;Send("scan",null);await Modify(()=>patches.Apply(folder,id,true));break;
             }
         }catch(OperationCanceledException){Notify("Dibatalkan.");}
         catch(Exception ex){Notify(ex.GetBaseException().Message);}

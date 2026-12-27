@@ -9,6 +9,7 @@ using System.Windows.Forms;
 namespace Revived {
 internal sealed class PendingJob {
     public string command,folder,state;
+    public string waiting;
     public Pack[] files;
     public string[] originals;
     public int completed;
@@ -16,7 +17,7 @@ internal sealed class PendingJob {
         if(!File.Exists(path))return null;
         if(new FileInfo(path).Length>2097152)throw new InvalidDataException();
         var job=Program.Json.Deserialize<PendingJob>(File.ReadAllText(path));
-        if(job==null||!new[]{"required","download","update","repair"}.Contains(job.command)||
+        if(job==null||!new[]{"required","download","replace","update","repair"}.Contains(job.command)||
             !new[]{"active","paused","retry"}.Contains(job.state)||job.files==null||job.files.Length==0||job.files.Length>128||
             job.completed<0||job.completed>=job.files.Length)throw new InvalidDataException();
         foreach(var pack in job.files)pack.Validate();
@@ -24,6 +25,14 @@ internal sealed class PendingJob {
     }
     internal void Save(string path,string status){
         state=status;PatchManager.Atomic(path,Encoding.UTF8.GetBytes(Program.Json.Serialize(this)));
+    }
+    internal bool PauseForReview(string path,LocalPack row,bool manualResume){
+        string warning=row.conflict?"conflict":row.duplicates.Length>0?"duplicate":null;
+        bool review=manualResume&&waiting==warning;
+        waiting=warning;
+        if(warning==null)return false;
+        Save(path,"paused");
+        return command=="required"&&!review;
     }
     internal static bool Same(Pack a,Pack b)=>a.name==b.name&&a.Digest==b.Digest&&a.size==b.size&&a.exe_ver==b.exe_ver&&
         a.dp_ver==b.dp_ver&&a.order==b.order&&a.requires.SequenceEqual(b.requires,StringComparer.OrdinalIgnoreCase);
@@ -75,7 +84,7 @@ internal partial class Shell {
         if(job==null){Send("progress",null);return;}
         var p=job.files[job.completed];var bytes=patches.Received(p);
         Send("progress",new{id=p.name,title=p.Label,bytes,total=p.size,value=bytes*100/p.size,number=job.completed+1,count=job.files.Length,
-            phase=job.state=="paused"?"paused":"retry"});
+            waiting=job.waiting,phase=job.state=="paused"?"paused":"retry"});
     }
     void DropJob(bool discard){
         if(job!=null&&discard)foreach(var p in job.files.Skip(job.completed))patches.Discard(p);
@@ -105,7 +114,8 @@ internal partial class Shell {
         Pack[] plan;Finding[] selected=null;
         preparing=true;
         try{
-            if(command!="download"&&!Found)throw new IOException("Pilih folder game dulu.");
+            if(!Found)throw new IOException("Pilih folder game dulu.");
+            PatchManager.CheckGameClosed();
             if(resume&&folder!=job.folder)throw new IOException("Folder game berubah. Batalkan antrean lama.");
             if((required||resume)&&!await RefreshPacks())throw new IOException("Katalog belum tersedia. Coba lagi nanti.");
             if(required)plan=patches.RequiredPlan(folder);
@@ -131,7 +141,7 @@ internal partial class Shell {
             }
             bool same=resume&&job.files.Length-job.completed==plan.Length&&plan.Select((p,i)=>
                 PendingJob.Same(p,job.files[job.completed+i])&&(!repair||selected[i].Original==job.originals[job.completed+i])).All(x=>x);
-            if(!same&&(command!="download"||resume)){
+            if(!same&&(command!="download"&&command!="replace"||resume)){
                 string names=string.Join("\n",plan.Take(8).Select(p=>"• "+p.Label+" "+p.version));
                 if(plan.Length>8)names+="\n+ "+(plan.Length-8)+" paket lain";
                 string action=repair?"Pulihkan":command=="download"?"Unduh":"Unduh dan pasang";
@@ -140,9 +150,8 @@ internal partial class Shell {
                     if(resume){job.Save(jobPath,"paused");ShowStored();}return;
                 }
             }
-            if(command!="download"&&Process.GetProcessesByName("PES2018").Length>0)throw new IOException("Tutup PES 2018 terlebih dahulu.");
             if(!same)job=new PendingJob{command=command,folder=folder,files=plan.Select(PendingJob.Snapshot).ToArray(),originals=selected?.Select(x=>x.Original).ToArray()};
-            job.Save(jobPath,"active");
+            if(job.waiting==null)job.Save(jobPath,"active");
         }finally{preparing=false;}
         using var cancel=new CancellationTokenSource();
         transfer=cancel;stopReason=null;
@@ -167,8 +176,27 @@ internal partial class Shell {
                 Report(baseline);
                 try{
                     if(repair)await patches.Repair(folder,selected[i],progress,cancel.Token,Apply);
-                    else if(required||update)await patches.EnsureInstalled(folder,pack.name,progress,cancel.Token,update,Apply);
-                    else await patches.Download(pack.name,progress,cancel.Token);
+                    else{
+                        var row=await Task.Run(()=>patches.CheckLocal(folder,pack,cancel.Token),cancel.Token);
+                        if(job.PauseForReview(jobPath,row,resume&&i==0&&job.state=="paused"))return;
+                        if(job.waiting!=null){
+                            if(row.duplicates.Length>0&&!await AskLocal("Duplikat ditemukan. Lanjutkan?",string.Join("\n",row.duplicates))){
+                                if(!required)DropJob(false);
+                                return;
+                            }
+                            if(row.conflict&&!await AskLocal("Timpa file ini? File lama akan dicadangkan.",pack.name)){
+                                if(!required)DropJob(false);
+                                return;
+                            }
+                        }
+                        cancel.Token.ThrowIfCancellationRequested();
+                        job.waiting=null;
+                        if(job.state!="active")job.Save(jobPath,"active");
+                        if(required||update||command=="replace")
+                            await patches.EnsureInstalled(folder,pack.name,progress,cancel.Token,update,Apply,row.conflict?row:null);
+                        else if(row.identical||row.conflict){DropJob(false);return;}
+                        else await patches.Download(pack.name,progress,cancel.Token);
+                    }
                 }finally{finished=true;committing=false;}
                 job.completed++;
                 if(job.completed<job.files.Length){job.Save(jobPath,"active");Packages();}
