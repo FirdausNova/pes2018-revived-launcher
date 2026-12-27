@@ -1,47 +1,72 @@
-# PES 2018 Revived Connect 1.3.0
+# PES 2018 Revived Connect
 
-Windows x64 player launcher built on .NET Framework 4.8 and Microsoft Edge WebView2 Runtime. This release uses a WinForms host window with an embedded WebView2 UI compiled into a single EXE. Web profile and ranking links open in the system browser.
+**Version 1.3.0** · Windows x64 · .NET Framework 4.8 · Microsoft Edge WebView2 Runtime
 
-## Upgrading to v1.3
+Revived Connect launches PES 2018, connects the game to a community server and manages CPK patches. You can also follow live scores, check rankings and open your web profile from the launcher.
 
-Close the previous launcher. Extract v1.3 into a new user-writable folder and keep the filename `Revived.Connect.exe`. If you use a custom configuration, copy your `Revived.json` alongside the EXE and configure `webApi` (including port, e.g. `http://127.0.0.1:8080/api/web/v1`) as described in the [backend guide](Docs/API.md). Your existing game folder, preferences, and patch records are preserved.
+| I want to… | Start here |
+|---|---|
+| Play online or offline | [Player setup](#player-setup) |
+| Connect players to my server | [Server setup guide](Docs/Server.md) · [Example Revived.json](Docs/examples/Revived.server.json) |
+| Implement the backend or portal | [API reference](Docs/API.md) · [Account login](Docs/API.md#account-login) |
+| Build and test the launcher | [Developer setup](#developer-setup) |
 
-**To play online, the server operator must serve `GET /api/web/v1/launcher`.** The default configuration points to `http://127.0.0.1:8080/api/web/v1`. If the endpoint returns `503` or is unreachable, the launcher applies the last valid version policy cached within the past 24 hours. If no policy is cached or the cache has expired, online Play stays blocked — choose **Check again** or **Play Offline**.
+> **Using the default configuration?** It points to `127.0.0.1`, which means your own PC. To join a community server, use the `Revived.json` supplied by its operator. Hosting a game requires a separate PES 2018 server.
 
-## Getting started
+## Player setup
 
-1. Extract the release package. Place `Revived.json` next to `Revived.Connect.exe` and run the launcher. The default configuration targets localhost (`127.0.0.1`).
-2. On **Home**, click **Connect**. Select `PES2018.exe` if prompted. Review the server address in the confirmation dialog before approving HOSTS changes and the Windows administrator prompt.
-3. The eight domain mappings persist after the launcher closes. **Play** is enabled once the launcher version is supported, required packages are up to date, HOSTS entries match, HTTP health passes, and the Gate server responds. Open **Connection** to inspect HTTP, Gate, and STUN checks. The relay port is shown for reference.
-4. To bypass online checks when the server is not ready or HOSTS is not connected, choose **Select folder** and then **Play Offline**. This launches the game without modifying HOSTS. Choose offline mode in-game if prompted.
-5. Click **Disconnect** on Home or Settings to restore the launcher's HOSTS backup. If HOSTS was modified externally afterwards, automatic restoration is skipped to protect third-party changes. Backups are stored in `%SystemRoot%\System32\drivers\etc\R18Connect-backups`.
+1. Extract the release into a folder where you have write access. Keep `Revived.Connect.exe` and the operator's `Revived.json` together.
+2. Run the launcher. On **Home**, select **Connect** and locate `PES2018.exe` if prompted.
+3. Review the server address before approving the Windows administrator prompt. Connect maps eight game domains in Windows HOSTS. The mappings remain active after the launcher closes.
+4. Complete any required updates, then choose **Play**. The launcher waits for a supported version, the correct game folder, all eight mappings, HTTP health and Gate connectivity.
 
-## Downloads and recovery
+**Playing offline** — Choose **Locate game** and then **Play Offline**. Select offline mode in the game if prompted. This path skips the online checks and leaves HOSTS unchanged.
 
-- **Pause** keeps already-downloaded partial data. **Resume** continues the queue. If the launcher closes during an active transfer, it attempts to resume on next launch. Explicitly paused items stay paused. **Cancel** asks for confirmation before discarding unfinished partial files.
-- Transfer speed and estimated remaining time are shown on Home and Downloads while active. If a source does not support byte-range resume, the launcher tries configured mirrors. If all sources only serve full files, the active file restarts from byte 0.
-- Open **Downloads → Verify & Repair**. Select missing or modified packages to restore and confirm. Unmanaged CPKs are left untouched. Recovery requires a matching copy in the local cache or the catalog. Close PES before repairing files.
-- Optional EXE updates are offered in **Settings**. When the installed launcher falls below the minimum version, **Update Launcher** appears on Home. Upon confirmation, the app verifies the file digest and release signature before swapping and restarting. If startup fails, the helper attempts to restore the previous version.
+**Disconnecting** — Choose **Disconnect** on Home or in Settings to restore the HOSTS backup. If another program has edited HOSTS since you connected, automatic restoration stops to protect those edits. Backups are in `%SystemRoot%\System32\drivers\etc\R18Connect-backups`.
 
-## Community and additional data
+**Upgrading to 1.3** — Close the previous launcher, extract the new release into a fresh folder and copy over your custom `Revived.json`. Check the [service URLs](Docs/Server.md#2-configure-the-launcher) before reconnecting. Your game folder preference and patch records are preserved.
 
-- **Activity** displays lobbies, live matches, results, users, clubs, and players. **Matches** shows tournament schedules. **Rankings** separates Online Divisions, myClub PvP, and myClub VS COM.
-- **Download patches** opens the Patch Manager. Choose **Download** then **Install** for new packages. For newer releases, choose **Update** and confirm. Close the game before installing. The launcher downloads, verifies, and replaces its managed CPKs in place without requiring manual uninstall first. Backups are saved in `download\.revived-backups`. When an update is available, **Uninstall** is located inside the package details view.
-- After selecting the game folder, **Update** appears on Home whenever required packages or their dependencies need to be installed or updated. Confirm once to run the queue. The progress bar shows package order, size, and current file percentage. Completed packages remain installed. Once all requirements are met, **Play** returns if the connection is ready. The game is never launched automatically.
-- **Play Offline** remains available before starting the queue. During installation, wait until completion before opening the game. The catalog is refreshed automatically about every 30 seconds while the launcher is visible, using the `manifest` URL in `Revived.json`. Admin panels are managed separately by the server operator.
-- Community feeds and patch catalogs require compatible backend endpoints. When unavailable, the launcher does not populate tables with placeholder numbers. See the [API guide](Docs/API.md) for JSON contracts, server requirements, and running the bundled Node.js preview server.
-- Game path, preferences, and download cache are stored under `%LOCALAPPDATA%\Revived\Connect`. Photography, font sources, and licenses are listed in `Credits.txt`.
+## Inside the launcher
 
-## Building from source
+| View | What you can do |
+|---|---|
+| **Activity** | Browse active lobbies, live games, recent results and player or club leaders. |
+| **Matches** | Follow live scores, tournament schedules and final results. |
+| **Rankings** | Compare Online Divisions, myClub PvP and myClub VS COM standings. |
+| **Network** | Check HTTP, Gate and STUN. The relay port is shown for reference. |
+| **Settings** | Change the game folder or language, check for updates and open your profile. |
 
-Requires PowerShell (5.1 or 7) and Visual Studio Build Tools with Roslyn on Windows x64. WebView2 dependencies live in `Client/SDK`. Active source code is in `Client`, tests in `Tests`, and documentation in `Docs`.
+**Profile** opens the account page in your default browser. On compatible servers, the launcher requests a one-time code to sign you in. If automatic login is unavailable, the page still opens for manual sign-in. **Rankings** opens the public standings directly.
+
+### Downloads and recovery
+
+- **Install or update** — Close PES first. In Downloads, choose **Download** and then **Install** for a new package, or **Update** for an existing one. Home can install all required packages and dependencies in one queue. When it finishes, choose **Play** to start the game.
+- **Pause or resume** — Pausing keeps partial files. Interrupted transfers resume on the next launch when possible. Manually paused transfers stay paused. If no mirror supports resuming, the current file starts over. **Cancel** asks before discarding partial data.
+- **Verify & Repair** — Select missing or changed packages to restore from the local cache or a matching catalog entry. Unmanaged CPKs stay untouched. Package backups are in the game's `download\.revived-backups` folder.
+- **Launcher updates** — Optional releases appear in Settings. Required releases appear on Home. The launcher checks the file digest and signature before restarting and attempts to roll back if startup fails.
+
+### When Play is unavailable
+
+Check **Network** first. If HTTP and Gate pass, check the game folder, connection mappings and any pending updates. The launcher also needs a valid [version policy](Docs/API.md#windows-application-updates). If the service is down, a policy cached for the same URL works for less than 24 hours. Choose **Retry** or **Play Offline** if no valid policy is available.
+
+The game path, preferences and download cache are under `%LOCALAPPDATA%\Revived\Connect`. See [Credits.txt](Client/Credits.txt) for photography, fonts and licenses.
+
+## Developer setup
+
+Use PowerShell 5.1 or 7 on Windows x64 with Visual Studio Build Tools and Roslyn. The WinForms host embeds the [WebView2 UI](Client/UI) and uses the SDK in `Client/SDK`. Run from the repository root.
 
 ```powershell
-./build.ps1 -Test
-# Additional checks with Node.js and WebView2
-./Tests/Views.ps1
-./Tests/Resume.ps1
-./Tests/UpdateFlow.ps1
+.\build.ps1 -Test
 ```
 
-Build output is written to `Release/1.3.0`. Subsequent builds preserve any existing `Revived.json` there. To change the embedded defaults, edit `Client/Revived.json` before building. Tests use temporary local HTTP servers, a fixture HOSTS file, and a mock game directory.
+The build writes `Release/1.3.0/Revived.Connect.exe` and preserves an existing `Revived.json` in that directory. [Client/Revived.json](Client/Revived.json) supplies embedded defaults. Tests use temporary local services, a HOSTS fixture and a mock game directory.
+
+For additional checks with Node.js and WebView2, run the following scripts.
+
+```powershell
+.\Tests\Views.ps1
+.\Tests\Resume.ps1
+.\Tests\UpdateFlow.ps1
+```
+
+To work on the UI without a live backend, follow the [local preview instructions](Docs/API.md#previewing-sample-data-without-modifying-the-game-server).

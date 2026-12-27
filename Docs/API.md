@@ -2,6 +2,8 @@
 
 This document describes the HTTP contracts used by the `Release/1.3.0` executable. The client reads public data with GET and requests a one-time login code with POST when a player selects Profile. The launcher does not access the game database directly or require admin tokens. All names, statistics, and dates inside `examples/` are sample fixtures.
 
+For a deployment checklist, player configuration and connectivity tests, see the [server setup guide](Server.md).
+
 ## Starting from three services
 
 | Key in `Revived.json` | Default value | Responsibility |
@@ -12,7 +14,7 @@ This document describes the HTTP contracts used by the `Release/1.3.0` executabl
 | `stunPort` | `3478` | STUN UDP port |
 | `relayPort` | `15000` | GameRelay port displayed on the Connection tab |
 | `portal` | `http://127.0.0.1:4321` | Astro web portal. Opens `/id/account/` and `/id/rankings/` in the browser |
-| `webApi` | `http://127.0.0.1:8080/api/web/v1` | Base URL for `/api/web/v1/*` (`/status`, `/launcher`, `/changelog`, `/rankings`, `/results`, `/lobbies`, `/live`, `/competitions`, `/leaderboards`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`) |
+| `webApi` | `http://127.0.0.1:8080/api/web/v1` | Base for `/status`, `/rankings`, `/results`, `/lobbies` and `/auth/code`. Also supplies default news and version URLs when those settings are empty. |
 | `news` | `http://127.0.0.1:8080/api/web/v1/changelog` | Changelog and announcements feed URL |
 | `community` | `http://127.0.0.1:8080/api/web/v1` | Base URL for community feeds & PNG assets (`/live`, `/leaderboards`, `/competitions`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`). Empty string disables those sections in the UI |
 | `launcherVersion` | `http://127.0.0.1:8080/api/web/v1/launcher` | Launcher version policy and EXE update metadata |
@@ -22,7 +24,7 @@ This document describes the HTTP contracts used by the `Release/1.3.0` executabl
 
 Place `Revived.json` next to the EXE. Close the launcher, edit the configuration, and reopen it. Without this file, the EXE falls back to the embedded defaults. Update each service URL individually when migrating hosts — changing `server` alone does not rewrite explicit `portal`, `webApi`, `news`, `launcherVersion`, `manifest`, or `community` URLs.
 
-**Suggested backend rollout order.** All public feeds and CPK asset endpoints (`/health`, `/api/web/v1/launcher`, `/status`, `/changelog`, `/rankings`, `/results`, `/lobbies`, `/live`, `/competitions`, `/leaderboards`, `/myclub/pvp`, `/myclub/vscom`, and `/assets/(club|player)/<id>.png`) are served by `pes18_server/http_web_api.py`. Configure `server.pes_game_dir` (or `PES18_GAME_DIR`) on the server to enable club emblems and player portraits. Never place public feeds behind admin routes that require authentication tokens.
+**Suggested backend rollout order.** Start with game HTTP health, Gate and the launcher version endpoint. Then enable the public feeds and CPK assets in `pes18_server/http_web_api.py`. Configure `server.pes_game_dir` (or `PES18_GAME_DIR`) on the server to enable club emblems and player portraits. Keep public feeds separate from admin routes.
 
 **Deployment notes.** Always use addresses reachable from players' PCs (`127.0.0.1` resolves to the player's own machine). Check `public_host` in the game server configuration. HOSTS only maps domain names to IP addresses and does not remap HTTP ports. If the game expects port 80, ensure your HTTP server or reverse proxy listens on port 80. The launcher does not modify server configuration.
 
@@ -154,7 +156,8 @@ The launcher checks on startup, roughly every 30 seconds while active, before on
 2. In PowerShell 7, run from the repository root (adjusting path, URL, and minimum version as needed):
 
 ```powershell
-./Client/Publish.ps1 -Exe ./Release/1.3.0/Revived.Connect.exe -Minimum 1.3.0 -Url 'https://cdn.example.org/releases/1.3.0/Revived.Connect.exe' -Notes @('Launcher update','Download fixes') | Set-Content -Encoding utf8 ./launcher_version.json
+$release = ./Client/Publish.ps1 -Exe ./Release/1.3.0/Revived.Connect.exe -Minimum 1.3.0 -Url 'https://cdn.example.org/releases/1.3.0/Revived.Connect.exe' -Notes @('Launcher update','Download fixes') | ConvertFrom-Json
+@{ ok = $true; release = $release } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 ./launcher_version.json
 ```
 
 3. The script computes byte size, SHA-256, file version, and an RSA-3072 PKCS#1 v1.5 SHA-256 signature over the EXE bytes. The [public key](Publisher.xml) is embedded in the launcher. The private key is protected with Windows DPAPI for the publisher account at `%LOCALAPPDATA%\Revived\Publisher\connect-signing.dpapi`. Never commit or share the private key, and do not rotate the keypair for updates targeting already-distributed clients.
@@ -267,12 +270,15 @@ From the repository root with Node.js installed, start the loopback preview serv
 node .\Docs\preview-server.cjs
 ```
 
-In a separate copy of the launcher folder, point three keys in `Revived.json` to the preview server:
+In a separate launcher folder, start with a copy of [the default configuration](../Client/Revived.json). Replace the following fields in `Revived.json` and keep the remaining fields intact.
 
 ```json
 {
+  "server": "127.0.0.1",
   "httpPort": 18418,
   "webApi": "http://127.0.0.1:18418/api/web/v1",
+  "news": "http://127.0.0.1:18418/api/web/v1/changelog",
+  "launcherVersion": "http://127.0.0.1:18418/api/web/v1/launcher",
   "community": "http://127.0.0.1:18418/api/web/v1"
 }
 ```

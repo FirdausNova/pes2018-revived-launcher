@@ -1,0 +1,15 @@
+{
+  "server": "203.0.113.10",
+  "httpPort": 8080,
+  "gatePort": 10000,
+  "stunPort": 3478,
+  "relayPort": 15000,
+  "portal": "https://play.example.org",
+  "webApi": "https://api.example.org/api/web/v1",
+  "news": "https://api.example.org/api/web/v1/changelog",
+  "community": "https://api.example.org/api/web/v1",
+  "launcherVersion": "https://api.example.org/api/web/v1/launcher",
+  "manifest": "https://api.example.org/dlc/patch_manifest.json",
+  "requireCatalogForOnline": false,
+  "externalHosts": []
+}
