@@ -73,8 +73,8 @@
 #r18ux nav{gap:clamp(9px,1.6cqw,18px)}
 #r18ux .hero .download18{border:1px solid #d2dddccc;padding:11px 15px;background:#0d1923b8}
 #r18ux .hero .download18:hover{background:#314454}
-#r18ux .metrics18{display:grid;grid-template-columns:repeat(4,1fr);background:#182c39;color:white;padding:14px var(--pad)}
-#r18ux .metrics18>div{display:flex;align-items:center;gap:10px;border-left:1px solid #425464;padding:0 12px}
+#r18ux .metrics18{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;flex:none;background:#182c39;color:white;padding:14px var(--pad)}
+#r18ux .metrics18>div{display:flex;align-items:center;gap:10px;border-inline-start:1px solid #425464;padding:0 12px}
 #r18ux .metrics18>div:first-child{border:none;padding:0}
 #r18ux .metrics18 b{color:var(--accent18);font:italic 800 29px RDisplay}
 #r18ux .metrics18 span{font-size:13px}
@@ -86,7 +86,10 @@
 #r18ux .mini18 small{font-size:11px;color:#53636b;display:block}
 #r18ux .mini18 b{white-space:nowrap;font:italic 800 18px RDisplay}
 #r18ux .mini18>span:first-child{flex:1}
-#r18ux .pair18>span:last-child{text-align:right;flex:1}
+#r18ux .pair18>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#r18ux .pair18>span:last-child{text-align:right}
+#r18ux .pair18 .winner{font-weight:700;-webkit-text-stroke:.3px}
+#r18ux .resultInfo{display:block;text-align:center;margin:-4px 0 7px;font-size:12px;color:var(--dim18)}
 #r18ux .pair18 b{background:#ebf0ed;padding:2px 10px}
 #r18ux .live18 b{background:var(--accent18)}
 #r18ux .panel18 .filters{gap:2px;margin-bottom:7px}
@@ -179,6 +182,25 @@ html,body{margin:0;background:#0c161f;overflow:hidden;color-scheme:dark}
 #r18ux .rail18 button{min-height:clamp(50px,9vh,70px);font-size:12px;overflow-wrap:anywhere;flex-shrink:0}
 #r18ux .stage18{overflow:auto;scrollbar-width:thin;scrollbar-color:#3f5565 #101c25}
 #r18ux .screen18{min-height:100%;flex:1 0 auto}
+#r18ux .screen18:has(.dash18){min-height:0;flex:1}
+#r18ux .dash18{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);overflow:auto}
+#r18ux .dash18 .panel18{display:flex;flex-direction:column;min-height:0}
+#r18ux .dash18 .panel18:nth-child(-n+2){max-height:36vh}
+#r18ux .dash18 .compact18{align-self:start;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+#r18ux .compact18 h3,#r18ux .compact18 .desc{margin:0}
+#r18ux .panelBody,#r18ux .dash18{scrollbar-width:thin;scrollbar-color:#3f5565 #101c25}
+#r18ux .panelBody{overflow:auto;padding-inline-end:4px}
+#r18ux .dash18.limited18{grid-template-rows:minmax(0,1fr)}
+#r18ux .limited18 .panel18:nth-child(n){max-height:none}
+@container(max-width:945px){
+ #r18ux .dash18{grid-template-rows:max-content max-content minmax(240px,1fr)}
+ #r18ux .dash18 .panel18:nth-child(3){max-height:max(210px,32vh)}
+}
+@container(max-width:700px){
+ #r18ux .metrics18{grid-auto-flow:row}
+ #r18ux .dash18,#r18ux .dash18.limited18{grid-template-rows:none;grid-auto-rows:max-content}
+ #r18ux .dash18 .panel18:nth-child(n){max-height:60vh}
+}
 #r18ux button:not(:disabled),#r18ux summary,#r18ux select{cursor:pointer}
 #r18ux :focus-visible{outline:2px solid #efffb6;outline-offset:-2px}
 #r18ux .hero .signal{display:flex;align-items:center;gap:8px}
