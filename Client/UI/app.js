@@ -190,7 +190,7 @@ function matches(){
   const detail=[x.mode,fmt(x.playedAt),x.status==='interrupted'?tr('Terputus'):
    activeSection===0?(Number.isInteger(x.minute)?x.minute+'′':tr('Berlangsung')):'',score(x.penalties)?'PK '+score(x.penalties):''].filter(Boolean);
   const hl=assetSrc(x.homeLogo,'club',x.homeTeamId),al=assetSrc(x.awayLogo,'club',x.awayTeamId);
-  return '<div class="match18"><div class="scoreboard18" dir="ltr"><bdi>'+h(x.home)+'</bdi>'+matchCrest(hl)+
+  return '<div class="line match18"><div class="scoreboard18" dir="ltr"><bdi>'+h(x.home)+'</bdi>'+matchCrest(hl)+
    '<strong>'+h(score(x.score)||'vs')+'</strong>'+matchCrest(al)+'<bdi>'+h(x.away)+'</bdi></div>'+
    (detail.length?'<div class="desc">'+detail.map(v=>'<bdi>'+h(v)+'</bdi>').join(' · ')+'</div>':'')+'</div>';
  }).join('');

@@ -153,12 +153,12 @@
 #r18ux .badge18.crest18 img.avatar18{object-fit:contain;padding:2px}
 #r18ux .cell18{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}
 #r18ux .ico18{width:22px;height:22px;object-fit:contain;flex-shrink:0}
-#r18ux .match18{padding:17px 0;border-bottom:1px solid var(--line18);text-align:center}
+#r18ux .line.match18{display:block;text-align:center}
 #r18ux .match18 .desc{margin:5px 0 0}
 #r18ux .scoreboard18{display:grid;grid-template-columns:minmax(0,1fr) 22px 82px 22px minmax(0,1fr);align-items:center;gap:8px}
 #r18ux .scoreboard18 bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
 #r18ux .scoreboard18 bdi:first-child{text-align:right}
-#r18ux .scoreboard18 strong{font:italic 800 26px RDisplay;white-space:nowrap}
+#r18ux .scoreboard18 strong{white-space:nowrap}
 #r18ux .crestSlot{height:22px}
 #r18ux .ico18.face18{width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:top center;background:#243947}
 #r18ux .pack18{background:#172a37;border:0;border-radius:10px;padding:18px}
