@@ -16,8 +16,7 @@ internal sealed partial class PatchManager {
     static string FileHash(string path){
         NoLink(path);
         using var f=File.OpenRead(path);
-        using var hash=System.Security.Cryptography.SHA256.Create();
-        return Hex(hash.ComputeHash(f));
+        return Digest(f,true);
     }
     static Receipt CheckIndex(string dir){
         NoLink(dir);

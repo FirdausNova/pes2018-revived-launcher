@@ -37,7 +37,7 @@ internal sealed class Pack {
     internal string Label=>string.IsNullOrWhiteSpace(title)?name:title;
     internal void Validate(){
         if(name==null||!Regex.IsMatch(name,@"\A[A-Za-z0-9_][A-Za-z0-9_. -]{0,30}\.cpk\z",RegexOptions.IgnoreCase)||
-           Regex.IsMatch(name,@"^(dt80_|LIVE\d|(?:CON|PRN|NUL|AUX|COM[1-9]|LPT[1-9])\.)",RegexOptions.IgnoreCase))
+           Regex.IsMatch(name,@"^(dt80_|LIVE|(?:CON|PRN|NUL|AUX|COM[1-9]|LPT[1-9])\.)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))
             throw new InvalidDataException("Nama CPK tidak didukung.");
         if(string.IsNullOrWhiteSpace(sha256))sha256=null;
         if(size<4||size>32L*1024*1024*1024||dp_ver<0||dp_ver>400||exe_ver<0||exe_ver>10502||
@@ -254,8 +254,11 @@ internal sealed partial class PatchManager {
         var magic=new byte[4];
         if(file.Length!=p.size||file.Read(magic,0,4)!=4||Encoding.ASCII.GetString(magic)!="CPK ")throw new InvalidDataException("Ukuran atau format CPK tidak cocok.");
         file.Position=0;
-        using HashAlgorithm hash=p.sha256!=null?(HashAlgorithm)SHA256.Create():MD5.Create();
-        if(Hex(hash.ComputeHash(file))!=p.Digest)throw new InvalidDataException("Checksum paket tidak cocok.");
+        if(Digest(file,p.sha256!=null)!=p.Digest)throw new InvalidDataException("Checksum paket tidak cocok.");
+    }
+    static string Digest(Stream file,bool strong){
+        using HashAlgorithm hash=strong?(HashAlgorithm)SHA256.Create():MD5.Create();
+        return Hex(hash.ComputeHash(file));
     }
     static void Space(string dir,long need){
         var drive=new DriveInfo(Path.GetPathRoot(dir));
