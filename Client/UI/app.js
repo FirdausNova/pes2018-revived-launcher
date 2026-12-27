@@ -4,6 +4,7 @@ const send=cmd=>window.chrome.webview.postMessage(cmd);
 const h=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const memo=k=>localStorage.getItem(k),save=(k,v)=>localStorage.setItem(k,v);
 const langCodes=['id','en','es','pt','bg','ar'];
+let localPacks;
 let lang=langCodes.includes(memo('lang'))?memo('lang'):'id';
 const text=v=>typeof v==='string'?v:v?.[lang]||v?.en||v?.id||'';
 const tr=s=>words[s]?.[langCodes.indexOf(lang)-1]||s;
@@ -64,7 +65,7 @@ const suspended=()=>['paused','retry'].includes(progress?.phase);
 function transferButtons(){
  const stage=progress?.phase;
  if(!suspended()&&stage!=='download')return '';
- return btn(suspended()?'resume':'pause',tr(stage==='paused'?'Lanjutkan':stage==='retry'?'Coba lagi':'Jeda'),'primary')+btn('cancel',tr('Batalkan'),'download18');
+ return btn(suspended()?'resume':'pause',tr(progress.waiting?'Tinjau':stage==='paused'?'Lanjutkan':stage==='retry'?'Coba lagi':'Jeda'),'primary')+btn('cancel',tr('Batalkan'),'download18');
 }
 function timeLeft(sec){
  const parts=[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60];
@@ -73,6 +74,7 @@ function timeLeft(sec){
 function transferBar(){
  const p=progress;
  if(!p)return '';
+ if(p.waiting)return '<div class="transfer18"><div><span>'+tr(p.waiting==='conflict'?'Bentrok':'Duplikat')+' · <bdi>'+h(p.id)+'</bdi></span><b>'+tr('Dijeda')+'</b></div></div>';
  const state=tr(p.phase==='install'?'Memasang…':p.phase==='verify'?'Memeriksa…':'Mengunduh');
  const moving=['download','launcher'].includes(p.phase),determinate=moving||suspended();
  const amount=determinate?sizeLabel(p.bytes)+' / '+sizeLabel(p.total)+' · '+p.value+'%':state;
@@ -220,16 +222,30 @@ function packs(){
  if(!cats.includes(category))category='';
  const options=['',...cats].map((v,i)=>'<option value="'+h(v)+'" '+(v===category?'selected':'')+'>'+h(i?v:tr('Semua kategori'))+'</option>').join('');
  const entries=packages.filter(p=>!category||(p.category||'CPK')===category).map(p=>{
-  const id=p.name,active=progress?.id===id,blocked=!!progress||!catalog;
+  const id=p.name,local=localPacks?.[id],active=progress?.id===id,blocked=!!progress||!catalog||!local;
   const remove=btn('remove:'+id,tr('Copot'),'minor',!!progress);
   let action;
   if(active)action=tr(suspended()?'Dijeda':'Memproses…');
+  else if(!game.found)action=btn('folder',tr('Pilih folder'));
+  else if(local?.damaged)action=btn('verify','Verify & Repair','minor',!!progress);
   else if(p.installed&&!p.update)action=remove;
   else if(p.missing.length)action='<small>'+tr('Perlu')+' '+p.missing.map(h).join(', ')+'</small>';
-  else if(p.update)action=btn('update:'+id,'Update','primary',blocked);
+  else if(p.update)action=btn('update:'+id,local?.conflict?tr('Tinjau'):'Update','primary',blocked);
+  else if(!local)action=tr(localPacks===null?'Pemeriksaan gagal':'Memeriksa…');
+  else if(local.identical)action=btn('install:'+id,tr('Daftarkan'),'primary',blocked);
+  else if(local.conflict)action=btn('replace:'+id,tr('Tinjau'),'minor',blocked);
   else if(!p.ready)action=btn('download:'+id,tr('Unduh'),'minor',blocked);
-  else action=game.found?btn('install:'+id,tr('Pasang'),'primary',blocked):btn('folder',tr('Pilih folder'));
-  const status=[p.category||'CPK',p.installed&&!p.update?tr('Terpasang'):'',p.required?tr('Wajib online'):tr('Opsional')].filter(Boolean);
+  else action=btn('install:'+id,tr('Pasang'),'primary',blocked);
+  const status=[p.category||'CPK',p.installed&&!p.update&&!local?.damaged?tr('Terpasang'):'',p.required?tr('Wajib online'):tr('Opsional')].filter(Boolean);
+  if(local){
+   if(local.conflict)status.push(tr('Bentrok'));
+   if(local.identical&&!p.installed)status.push(tr('Sudah ada'));
+   if(local.damaged&&local.exists&&local.listed)status.push(tr('Berubah'));
+   if(local.listed&&!local.exists)status.push(tr('Terdaftar'),tr('File hilang'));
+   if(local.exists&&!local.listed)status.push(tr('Belum terdaftar'));
+   if(local.damaged&&!local.exists&&!local.listed)status.push(tr('File hilang'),tr('Belum terdaftar'));
+   if(local.duplicates.length)status.push(tr('Duplikat')+' · '+local.duplicates.join(', '));
+  }
   const version=(p.update&&p.previous!==p.version?h(p.previous||'—')+' → ':'')+h(p.version||'');
   return '<section class="pack18 '+(p.update?'hasUpdate':p.installed?'isInstalled':'')+'"><div class="packRow">'+packIcon(p)+'<div class="packText">'+
    '<span class="packTag">'+status.map(h).join(' · ')+'</span><div class="packTitle"><h3>'+h(p.title)+'</h3><span dir="ltr">'+version+'</span></div>'+
@@ -313,7 +329,8 @@ window.chrome.webview.addEventListener('message',e=>{
  case 'busy':busy=data;toast(data?tr('Memproses…'):'');break;
  case 'feed':feed[data.name]=cleanFeed(data.name,data.items);times[data.name]=Date.now();break;
  case 'catalog':catalog=data;break;
- case 'packages':packages=data;break;
+ case 'packages':packages=data;localPacks=undefined;break;
+ case 'localPacks':localPacks=data;break;
  case 'release':release=data;break;
  case 'scan':scan=data;selected.clear();break;
  case 'progress':{

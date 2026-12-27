@@ -125,6 +125,47 @@ function Read-LockedBytes($Stream) {
 function Write-StreamBytes($Stream, [byte[]]$Bytes) {
     $Stream.Position=0; $Stream.Write($Bytes,0,$Bytes.Length); $Stream.SetLength($Bytes.Length); $Stream.Flush($true)
 }
+function Remove-OldHostsBackups([string]$Path,[string]$BackupDirectory) {
+    # Cleanup is deliberately outside the HOSTS transaction.
+    try {
+        $link=[IO.FileAttributes]::ReparsePoint
+        $last=Join-Path $BackupDirectory 'LastChange.json'
+        if (([IO.File]::GetAttributes($BackupDirectory) -band $link) -or ([IO.File]::GetAttributes($last) -band $link)) { return }
+        $current=[IO.File]::ReadAllText($last) | ConvertFrom-Json
+        $target=[IO.Path]::GetFullPath($Path)
+        if ($current.Target -ine $target) { return }
+        $pairs=@(foreach ($file in Get-ChildItem -LiteralPath $BackupDirectory -File -Filter 'hosts_*.bak') {
+            if ($file.Name -cnotmatch '^hosts_[0-9]{8}T[0-9]{9}Z_[a-f0-9]{8}\.bak$' -or ($file.Attributes -band $link)) { continue }
+            $sidecar=$file.FullName+'.json'
+            if (![IO.File]::Exists($sidecar) -or ([IO.File]::GetAttributes($sidecar) -band $link)) { continue }
+            try {
+                $info=[IO.File]::ReadAllText($sidecar) | ConvertFrom-Json
+                if ($info.Game -cne 'PES2018' -or $info.Version -ne '2.1.0' -or $info.Target -ine $target -or
+                    $info.BackupFile -cne $file.Name -or $info.AfterHash -notmatch '^[a-f0-9]{64}$' -or
+                    !$info.CreatedUtc -or (Get-BytesHash ([IO.File]::ReadAllBytes($file.FullName))) -ne $info.BeforeHash) { continue }
+                [pscustomobject]@{Name=$file.Name;File=$file.FullName;Created=([datetime]$info.CreatedUtc).ToUniversalTime()}
+            } catch { continue }
+        })
+        if ($pairs.Count -le 5 -or $pairs.Name -notcontains $current.BackupFile) { return }
+        $ordered=@($pairs | Sort-Object Created,Name)
+        $keep=@($ordered[0].Name,$current.BackupFile | Select-Object -Unique)
+        foreach ($pair in ($ordered | Sort-Object Created,Name -Descending)) {
+            if ($keep -contains $pair.Name) { continue }
+            if ($keep.Count -lt 5) { $keep+=$pair.Name; continue }
+            # Check both files before deleting either half of a locked pair.
+            $handles=@()
+            try {
+                $paths=@($pair.File,($pair.File+'.json'))
+                foreach ($part in $paths) {
+                    if ([IO.File]::GetAttributes($part) -band ($link -bor [IO.FileAttributes]::ReadOnly)) { throw 'Protected backup' }
+                    $handles+=[IO.File]::Open($part,'Open','Read','Delete')
+                }
+                foreach ($part in $paths) { [IO.File]::Delete($part) }
+            } catch { continue }
+            finally { foreach ($handle in $handles) { $handle.Dispose() } }
+        }
+    } catch { return }
+}
 function Invoke-HostsUpdate([string]$Path=$script:SystemHosts, [string]$BackupDirectory=$script:BackupRoot) {
     if ([IO.Path]::GetFullPath($Path) -ieq $script:SystemHosts -and -not (Test-ConnectorAdmin)) {
         throw 'Administrator access is required to update HOSTS.'
@@ -152,6 +193,7 @@ function Invoke-HostsUpdate([string]$Path=$script:SystemHosts, [string]$BackupDi
         } catch {
             $failure=$_; Write-StreamBytes $stream $before; throw $failure
         }
+        Remove-OldHostsBackups $Path $BackupDirectory
         return [pscustomobject]@{Changed=$true;Plan=$plan;Backup=$backup}
     } finally { $stream.Dispose() }
 }
@@ -178,6 +220,7 @@ function Invoke-HostsRestore([string]$Path=$script:SystemHosts,[string]$BackupDi
         } catch { $failure=$_;Write-StreamBytes $stream $current;throw $failure }
         $info.Restored=$true
         [IO.File]::WriteAllText($last,($info | ConvertTo-Json),(New-Object Text.UTF8Encoding($false)))
+        Remove-OldHostsBackups $Path $BackupDirectory
         return [pscustomobject]@{Restored=$true;Backup=$backup}
     } finally { $stream.Dispose() }
 }

@@ -80,6 +80,19 @@ Belum diuji|Not tested|Sin probar|Não testado|Нетестван|لم يُخت�
 Unduh|Download|Descargar|Baixar|Изтегли|تحميل
 Pasang|Install|Instalar|Instalar|Инсталирай|تثبيت
 Terpasang|Installed|Instalado|Instalado|Инсталирано|مثبت
+Sudah ada|Already present|Ya existe|Já existe|Вече е наличен|موجود بالفعل
+Bentrok|Conflict|Conflicto|Conflito|Конфликт|تعارض
+Duplikat|Duplicate|Duplicado|Duplicado|Дубликат|مكرّر
+File hilang|File missing|Falta el archivo|Arquivo ausente|Липсващ файл|الملف مفقود
+Terdaftar|Listed|Registrado|Registrado|Регистриран|مسجّل
+Belum terdaftar|Unlisted|Sin registrar|Não registrado|Нерегистриран|غير مسجّل
+Daftarkan|Register|Registrar|Registrar|Регистрирай|تسجيل
+Tinjau|Review|Revisar|Revisar|Преглед|مراجعة
+Pemeriksaan gagal|Check failed|Error de verificación|Falha na verificação|Неуспешна проверка|فشل الفحص
+Daftarkan file yang sudah ada?|Register the existing file?|¿Registrar el archivo existente?|Registrar o arquivo existente?|Регистриране на съществуващия файл?|هل تريد تسجيل الملف الموجود؟
+Pasang paket ini?|Install this package?|¿Instalar este paquete?|Instalar este pacote?|Инсталиране на този пакет?|هل تريد تثبيت هذه الحزمة؟
+Duplikat ditemukan. Lanjutkan?|Duplicate found. Continue?|Se encontró un duplicado. ¿Continuar?|Duplicata encontrada. Continuar?|Открит е дубликат. Продължаване?|تم العثور على نسخة مكررة. هل تريد المتابعة؟
+Timpa file ini? File lama akan dicadangkan.|Overwrite this file? The original will be backed up.|¿Sobrescribir este archivo? Se guardará una copia del original.|Substituir este arquivo? O original será salvo em backup.|Презаписване на файла? Ще се запази резервно копие.|هل تريد استبدال هذا الملف؟ ستُحفظ نسخة احتياطية من الملف الأصلي.
 Copot|Uninstall|Desinstalar|Desinstalar|Премахни|إزالة
 Batalkan|Cancel|Cancelar|Cancelar|Отказ|إلغاء
 Rincian|Details|Detalles|Detalhes|Детайли|التفاصيل

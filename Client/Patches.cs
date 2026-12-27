@@ -37,7 +37,7 @@ internal sealed class Pack {
     internal string Label=>string.IsNullOrWhiteSpace(title)?name:title;
     internal void Validate(){
         if(name==null||!Regex.IsMatch(name,@"\A[A-Za-z0-9_][A-Za-z0-9_. -]{0,30}\.cpk\z",RegexOptions.IgnoreCase)||
-           Regex.IsMatch(name,@"^(dt80_|LIVE\d|(?:CON|PRN|NUL|AUX|COM[1-9]|LPT[1-9])\.)",RegexOptions.IgnoreCase))
+           Regex.IsMatch(name,@"^(dt80_|LIVE|(?:CON|PRN|NUL|AUX|COM[1-9]|LPT[1-9])\.)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))
             throw new InvalidDataException("Nama CPK tidak didukung.");
         if(string.IsNullOrWhiteSpace(sha256))sha256=null;
         if(size<4||size>32L*1024*1024*1024||dp_ver<0||dp_ver>400||exe_ver<0||exe_ver>10502||
@@ -53,6 +53,11 @@ internal sealed class Pack {
 internal sealed class Receipt {
     public string listHash{get;set;}
     public List<Pack> packs{get;set;}=new List<Pack>();
+    public List<LocalOrigin> origins{get;set;}=new List<LocalOrigin>();
+}
+internal sealed class LocalOrigin {
+    public string name,entry,backup,digest;
+    public bool adopted,replacedEntry;
 }
 internal static class DpList {
     static int Int(byte[] data,int at)=>BitConverter.ToInt32(data,at);
@@ -93,17 +98,20 @@ internal static class DpList {
         }
         return data;
     }
-    internal static byte[] Order(byte[] data,List<Pack> managed){
+    internal static byte[] Order(byte[] data,List<Pack> managed,List<LocalOrigin> origins){
         // Only reorder slots owned by the launcher. Leave custom rows byte-for-byte intact.
         var names=Names(data);
         var slots=names.Select((name,i)=>new{name,i}).Where(x=>managed.Any(p=>p.name.Equals(x.name,StringComparison.OrdinalIgnoreCase))).ToList();
         if(slots.Count!=managed.Count)throw new IOException("Entri paket tidak lengkap.");
         var pending=slots.Select(x=>managed.Single(p=>p.name.Equals(x.name,StringComparison.OrdinalIgnoreCase))).OrderBy(p=>p.order).ToList();
         var placed=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pinned=new HashSet<string>(origins.Where(x=>x.entry!=null).Select(x=>x.name),StringComparer.OrdinalIgnoreCase);
         foreach(var slot in slots){
-            var p=pending.FirstOrDefault(item=>item.requires.All(placed.Contains));
+            bool fixedSlot=pinned.Contains(slot.name);
+            var p=pending.FirstOrDefault(item=>(fixedSlot?item.name.Equals(slot.name,StringComparison.OrdinalIgnoreCase):!pinned.Contains(item.name))&&item.requires.All(placed.Contains));
             if(p==null)throw new InvalidDataException("Prasyarat hilang atau melingkar.");
             pending.Remove(p);placed.Add(p.name);
+            if(fixedSlot&&origins.Any(x=>!x.replacedEntry&&x.name.Equals(slot.name,StringComparison.OrdinalIgnoreCase)))continue;
             int offset=8+48*slot.i;
             Array.Clear(data,offset,48);
             Write(data,offset,p.dp_ver);Write(data,offset+4,p.exe_ver);Write(data,offset+44,1);
@@ -131,7 +139,7 @@ internal sealed partial class PatchManager {
         NoLink(path);
         if(new FileInfo(path).Length>524288)throw new InvalidDataException("Catatan patch terlalu besar.");
         var data=Program.Json.Deserialize<Receipt>(File.ReadAllText(path));
-        if(data?.packs==null||data.packs.Count>64)throw new InvalidDataException("Catatan patch tidak valid.");
+        if(data?.packs==null||data.packs.Count>64||data.origins==null||data.origins.Count>64)throw new InvalidDataException("Catatan patch tidak valid.");
         foreach(var pack in data.packs)pack.Validate();
         return data;
     }
@@ -225,8 +233,11 @@ internal sealed partial class PatchManager {
     }
     internal Task Update(string folder,string id,IProgress<long> progress,CancellationToken token)
         =>EnsureInstalled(folder,id,progress,token,true);
-    internal async Task EnsureInstalled(string folder,string id,IProgress<long> progress,CancellationToken token,bool updateOnly=false,Action applying=null){
+    internal async Task EnsureInstalled(string folder,string id,IProgress<long> progress,CancellationToken token,bool updateOnly=false,Action applying=null,LocalPack approved=null){
         var p=available[id];
+        var local=await Task.Run(()=>CheckLocal(folder,p,token),token);
+        if(local.conflict&&(approved==null||approved.Original!=local.Original||approved.Index!=local.Index))
+            throw new IOException("Nama file bentrok dengan patch lama.");
         var dir=Path.Combine(folder,"download");
         var old=ReadState(dir).packs.SingleOrDefault(x=>x.name.Equals(id,StringComparison.OrdinalIgnoreCase));
         if(old==null&&updateOnly)throw new IOException("Paket belum terpasang.");
@@ -235,7 +246,7 @@ internal sealed partial class PatchManager {
             if(!existing.Exists||existing.Length!=old.size)throw new RepairNeededException(old.name);
             if(!Changed(p,old))throw new IOException("Paket sudah sesuai katalog.");
         }
-        if(old==null||old.Digest!=p.Digest){
+        if(!local.identical&&(old==null||old.Digest!=p.Digest)){
             bool cached=false;
             if(File.Exists(Cache(p))){
                 try{await Task.Run(()=>Verify(Cache(p),p),token);cached=true;}catch(InvalidDataException){}
@@ -244,7 +255,7 @@ internal sealed partial class PatchManager {
         }
         token.ThrowIfCancellationRequested();
         applying?.Invoke();
-        await Task.Run(()=>Apply(folder,id,false,old!=null),token);
+        await Task.Run(()=>Apply(folder,id,false,old!=null,approved,local.identical),token);
     }
     static string Hex(byte[] value)=>BitConverter.ToString(value).Replace("-","").ToLowerInvariant();
     static string Hash(byte[] b){using var h=SHA256.Create();return Hex(h.ComputeHash(b));}
@@ -254,8 +265,19 @@ internal sealed partial class PatchManager {
         var magic=new byte[4];
         if(file.Length!=p.size||file.Read(magic,0,4)!=4||Encoding.ASCII.GetString(magic)!="CPK ")throw new InvalidDataException("Ukuran atau format CPK tidak cocok.");
         file.Position=0;
-        using HashAlgorithm hash=p.sha256!=null?(HashAlgorithm)SHA256.Create():MD5.Create();
-        if(Hex(hash.ComputeHash(file))!=p.Digest)throw new InvalidDataException("Checksum paket tidak cocok.");
+        if(Digest(file,p.sha256!=null)!=p.Digest)throw new InvalidDataException("Checksum paket tidak cocok.");
+    }
+    static string Digest(Stream file,bool strong,CancellationToken token=default){
+        using HashAlgorithm hash=strong?(HashAlgorithm)SHA256.Create():MD5.Create();
+        if(!token.CanBeCanceled)return Hex(hash.ComputeHash(file));
+        var buffer=new byte[131072];
+        int count;
+        while((count=file.Read(buffer,0,buffer.Length))>0){
+            token.ThrowIfCancellationRequested();
+            hash.TransformBlock(buffer,0,count,null,0);
+        }
+        hash.TransformFinalBlock(Array.Empty<byte>(),0,0);
+        return Hex(hash.Hash);
     }
     static void Space(string dir,long need){
         var drive=new DriveInfo(Path.GetPathRoot(dir));
@@ -268,8 +290,8 @@ internal sealed partial class PatchManager {
             if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
-    internal void Apply(string folder,string id,bool remove,bool update=false){
-        if(Process.GetProcessesByName("PES2018").Length!=0)throw new IOException("Tutup PES 2018 terlebih dahulu.");
+    internal void Apply(string folder,string id,bool remove,bool update=false,LocalPack approved=null,bool adopt=false){
+        CheckGameClosed();
         string exe=Path.Combine(folder,"PES2018.exe");
         NoLink(folder);NoLink(exe);
         string dir=Path.Combine(folder,"download"),path=Path.Combine(dir,"DpFileList.bin");
@@ -278,6 +300,7 @@ internal sealed partial class PatchManager {
         var record=ReadState(dir);
         var old=record.packs.SingleOrDefault(p=>p.name.Equals(id,StringComparison.OrdinalIgnoreCase));
         if((remove||update)&&old==null)throw new IOException("Paket belum terpasang.");
+        if(!remove&&!update&&old!=null)throw new IOException("Paket sudah sesuai katalog.");
         var pack=remove?old:available[id];
         pack.Validate();
         var file=Path.Combine(dir,pack.name);
@@ -285,18 +308,41 @@ internal sealed partial class PatchManager {
         var before=File.ReadAllBytes(path);
         if(record.packs.Count>0&&record.listHash!=Hash(before))throw new IOException("Daftar CPK sudah diedit. Tidak ada file yang diubah.");
         var names=DpList.Names(before);
-        bool replace=update&&old.Digest!=pack.Digest;
-        var after=update?(byte[])before.Clone():DpList.Update(before,pack,remove);
+        int slot=Array.FindIndex(names,n=>SameName(n,id));
+        int offset=8+48*slot;
+        var origin=record.origins.SingleOrDefault(x=>SameName(x.name,id));
+        bool add=!remove&&!update;
+        adopt=add&&adopt;
+        bool overwrite=add&&!adopt&&File.Exists(file);
+        bool replaceAdopted=update&&old.Digest!=pack.Digest&&origin?.adopted==true&&origin.backup==null;
+        if((overwrite||replaceAdopted)&&(approved?.Original==null||!SameName(approved.Name,id)||approved.Index!=Hash(before)))throw new IOException("Nama file bentrok dengan patch lama.");
+        if(add&&approved?.Original!=null&&!overwrite)throw new IOException("File berubah setelah diperiksa.");
+        if(add&&(slot>=0||adopt||overwrite)){
+            origin=new LocalOrigin{name=id,adopted=adopt,replacedEntry=overwrite,entry=slot<0?null:Convert.ToBase64String(before,offset,48)};
+            record.origins.Add(origin);
+        }
+        bool replace=overwrite||update&&old.Digest!=pack.Digest;
+        bool keep=remove&&origin?.adopted==true&&origin.backup==null;
+        bool restore=remove&&origin?.backup!=null;
+        var after=(byte[])before.Clone();
         if(remove){
             if(record.packs.Any(p=>p.requires.Contains(id,StringComparer.OrdinalIgnoreCase)))throw new IOException("Copot paket yang bergantung pada CPK ini terlebih dahulu.");
-            Verify(file,pack);record.packs.Remove(pack);
+            if(origin?.entry!=null){
+                var entry=Convert.FromBase64String(origin.entry);
+                if(slot<0||entry.Length!=48)throw new InvalidDataException("Catatan patch tidak valid.");
+                Buffer.BlockCopy(entry,0,after,offset,48);
+                if(!SameName(DpList.Names(after)[slot],id))throw new InvalidDataException("Catatan patch tidak valid.");
+            }else after=DpList.Update(before,pack,true);
+            record.origins.Remove(origin);
+            record.packs.Remove(pack);
         }else{
+            if(add&&slot<0)after=DpList.Update(before,pack,false);
             if(update){
                 if(!Changed(pack,old))throw new IOException("Paket sudah sesuai katalog.");
                 try{Verify(file,old);}catch(InvalidDataException){throw new RepairNeededException(old.name);}
                 if(!replace)Verify(file,pack);
                 record.packs.Remove(old);
-            }else if(File.Exists(file)||Directory.Exists(file))throw new IOException("Nama file bentrok dengan patch lama.");
+            }else if(Directory.Exists(file))throw new IOException("Nama file bentrok dengan patch lama.");
             if(pack.requires.Any(n=>!record.packs.Any(p=>p.name.Equals(n,StringComparison.OrdinalIgnoreCase))||!File.Exists(Path.Combine(dir,n))))throw new IOException("Prasyarat belum terpasang.");
             var v=FileVersionInfo.GetVersionInfo(exe);
             int version=v.FileMajorPart*10000+v.FileMinorPart*100+v.FileBuildPart;
@@ -304,35 +350,53 @@ internal sealed partial class PatchManager {
             if(pack.dp_ver>0&&!names.Select((name,i)=>new{name,i}).Any(x=>x.name.StartsWith("dt80_",StringComparison.OrdinalIgnoreCase)
                 &&BitConverter.ToInt32(before,8+48*x.i)>=pack.dp_ver&&BitConverter.ToInt32(before,52+48*x.i)==1&&File.Exists(Path.Combine(dir,x.name))))
                 throw new IOException("Data Pack yang dibutuhkan tidak aktif.");
-            if(!update||replace){Space(dir,pack.size);Verify(Cache(pack),pack);}
+            if(!adopt&&(!update||replace)){Space(dir,pack.size);Verify(Cache(pack),pack);}
             var receiptPack=(Pack)pack.Copy();receiptPack.mirrors=null;
             record.packs.Add(receiptPack);
-            DpList.Order(after,record.packs);
+            DpList.Order(after,record.packs,record.origins);
         }
         string root=Path.Combine(dir,".revived-backups");Directory.CreateDirectory(root);NoLink(root);
-        string vault=Path.Combine(root,DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N"));
+        string vaultId=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N");
+        string vault=Path.Combine(root,vaultId);
         Directory.CreateDirectory(vault);
         File.WriteAllBytes(Path.Combine(vault,"DpFileList.bin"),before);
-        if(File.Exists(Meta(dir)))File.Copy(Meta(dir),Path.Combine(vault,"packages.json"));
+        bool hadReceipt=File.Exists(Meta(dir));
+        if(hadReceipt)File.Copy(Meta(dir),Path.Combine(vault,"packages.json"));
         var saved=Path.Combine(vault,pack.name);
         bool moved=false,edited=false;
         string temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".part");
         try{
-            if(!remove&&(!update||replace)){File.Copy(Cache(pack),temp);Verify(temp,pack);}
+            if(restore){
+                if(!Regex.IsMatch(origin.backup,@"\A[0-9]{14}-[a-f0-9]{32}\z"))throw new InvalidDataException("Catatan patch tidak valid.");
+                var originalDir=Path.Combine(root,origin.backup);
+                NoLink(originalDir);
+                var original=Path.Combine(originalDir,pack.name);
+                NoLink(original);
+                File.Copy(original,temp);
+                if(FileHash(temp)!=origin.digest)throw new IOException("File berubah setelah diperiksa.");
+            }else if(!remove&&!adopt&&(!update||replace)){File.Copy(Cache(pack),temp);Verify(temp,pack);}
+            if(adopt||remove)Verify(file,pack);
+            if((overwrite||replaceAdopted)&&FileHash(file)!=approved.Original)throw new IOException("File berubah setelah diperiksa.");
+            if(update&&replace)Verify(file,old);
+            if(overwrite||replaceAdopted){
+                origin.backup=vaultId;
+                origin.digest=approved.Original;
+            }
             if(!File.ReadAllBytes(path).SequenceEqual(before))throw new IOException("Daftar CPK berubah saat proses.");
-            if(Process.GetProcessesByName("PES2018").Length!=0)throw new IOException("Tutup PES 2018 terlebih dahulu.");
-            if(remove)File.Move(file,saved);
-            else if(replace)File.Replace(temp,file,saved);
-            else if(!update)File.Move(temp,file);
-            moved=remove||!update||replace;
-            Atomic(path,after);edited=true;
+            CheckGameClosed();
+            if(restore||replace)File.Replace(temp,file,saved);
+            else if(remove&&!keep)File.Move(file,saved);
+            else if(add&&!adopt)File.Move(temp,file);
+            moved=remove&&!keep||add&&!adopt||replace;
+            if(!before.SequenceEqual(after)){Atomic(path,after);edited=true;}
             record.listHash=Hash(after);
             Atomic(Meta(dir),Encoding.UTF8.GetBytes(Program.Json.Serialize(record)));
         }catch{
             try{if(edited)Atomic(path,before);}
-            finally{if(moved){if(replace)File.Replace(saved,file,null);else if(remove)File.Move(saved,file);else File.Move(file,saved);}}
+            finally{if(moved){if(replace||restore)File.Replace(saved,file,null);else if(remove)File.Move(saved,file);else File.Move(file,saved);}}
             throw;
         }finally{if(File.Exists(temp))File.Delete(temp);}
+        TrimBackups(root,record,vault,replace||remove&&!keep?pack.name:null,hadReceipt);
     }
 }
 }
