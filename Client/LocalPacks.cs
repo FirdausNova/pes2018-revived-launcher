@@ -9,7 +9,7 @@ namespace Revived {
 internal sealed class LocalPack {
     public bool exists,listed,identical,conflict,damaged;
     public string[] duplicates;
-    internal string Original;
+    internal string Name,Original;
     internal string Index;
 }
 
@@ -51,7 +51,7 @@ internal sealed partial class PatchManager {
                 var old=state.packs.SingleOrDefault(x=>SameName(x.name,p.name));
                 var file=files.FirstOrDefault(x=>SameName(x.Name,p.name));
                 bool Matches(FileInfo f,Pack expected)=>f.Length==expected.size&&CachedDigest(f,expected.sha256!=null,token)==expected.Digest;
-                var row=new LocalPack{exists=file!=null,listed=names.Contains(p.name),Index=Hash(bytes)};
+                var row=new LocalPack{Name=p.name,exists=file!=null,listed=names.Contains(p.name),Index=Hash(bytes)};
                 row.identical=file!=null&&Matches(file,p);
                 row.conflict=old==null&&file!=null&&!row.identical;
                 if(row.conflict)row.Original=CachedDigest(file,true,token);
