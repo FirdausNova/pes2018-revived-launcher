@@ -1,21 +1,30 @@
-# PES 2018 Revived Connect
+<div align="center">
+  <img src="Docs/assets/r18-avatar.png" width="80" alt="">
+  <h1>PES 2018 Revived Connect</h1>
+  <p>The Windows launcher for <a href="https://github.com/FirdausNova/pes2018-revived">PES 2018 Revived</a> on PC.<br>
+  Join a community server, manage your patches and follow live matches.</p>
+  <p>
+    <a href="README.id.md"><strong>Bahasa Indonesia</strong></a> &nbsp; · &nbsp;
+    <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
+    <a href="#local-package-checks">Patch Manager</a> &nbsp; · &nbsp;
+    <a href="Docs/Server.md">Server setup</a> &nbsp; · &nbsp;
+    <a href="Docs/API.md">API contract</a>
+  </p>
+  <img src="Docs/assets/home-en.png" width="100%" alt="Revived Connect Home with Play, Play Offline and a sample live score">
+</div>
 
-**Version 1.3.0** · Windows x64 · .NET Framework 4.8 · Microsoft Edge WebView2 Runtime
+## Where to start
 
-Revived Connect launches PES 2018, connects the game to a community server and manages CPK patches. You can also follow live scores, check rankings and open your web profile from the launcher.
+**Playing PES 2018?** Start with your own PC copy of the game. Ask your community operator for `Revived.Connect.exe` and its matching `Revived.json`. Version 1.3.0 runs on Windows x64 with .NET Framework 4.8 and Microsoft Edge WebView2 Runtime.
 
-| I want to… | Start here |
-|---|---|
-| Play online or offline | [Player setup](#player-setup) |
-| Use CPKs already in my game folder | [Local package checks](#local-package-checks) · [Backup and restore](#backup-and-restore) |
-| Preview a goal timeline | [Match details](#match-details) · [Sample results](Docs/examples/results.json) |
-| Connect players to my server | [Server setup guide](Docs/Server.md) · [Example Revived.json](Docs/examples/Revived.server.json) |
-| Implement the backend or portal | [API reference](Docs/API.md) · [Account login](Docs/API.md#account-login) |
-| Build and test the launcher | [Developer setup](#developer-setup) |
+**Running a community?** Follow the [server setup guide](Docs/Server.md) and customize the [example configuration](Docs/examples/Revived.server.json). You can change servers without rebuilding the launcher. The game server and [player website](https://github.com/FirdausNova/pes2018-revived-web) run separately.
 
-> **Using the default configuration?** It points to `127.0.0.1`, which means your own PC. To join a community server, use the `Revived.json` supplied by its operator. Hosting a game requires a separate PES 2018 server.
+**Working on the launcher?** Jump to [building and testing](#developer-setup) or [preview the goal timeline](#match-details) with sample data.
 
-## Player setup
+## Quick start
+
+> [!IMPORTANT]
+> The default configuration points to `127.0.0.1`, your own PC. For a remote server, check every service URL in `Revived.json`. Changing `server` alone leaves any explicit URLs unchanged.
 
 1. Extract the release into a folder where you have write access. Keep `Revived.Connect.exe` and the operator's `Revived.json` together.
 2. Run the launcher. On **Home**, select **Connect** and locate `PES2018.exe` if prompted.
@@ -28,8 +37,6 @@ Revived Connect launches PES 2018, connects the game to a community server and m
 
 **Upgrading to 1.3** — Close the previous launcher, extract the new release into a fresh folder and copy over your custom `Revived.json`. Check the [service URLs](Docs/Server.md#2-configure-the-launcher) before reconnecting. Your game folder preference and patch records are preserved.
 
-## Inside the launcher
-
 | View | What you can do |
 |---|---|
 | **Activity** | Scroll through lobbies, live games and leaderboards. Recent results highlight winners and include the time and mode when available. |
@@ -39,11 +46,13 @@ Revived Connect launches PES 2018, connects the game to a community server and m
 | **Network** | Check HTTP, Gate and STUN. The relay port is shown for reference. |
 | **Settings** | Change the game folder or language, check for updates and open your profile. |
 
-**Profile** opens the account page in your default browser. On compatible servers, the launcher requests a one-time code to sign you in. If automatic login is unavailable, the page still opens for manual sign-in. **Rankings** opens the public standings directly.
+## Launcher sign-in
+
+Open **Settings → Profile** to view your account in the default browser. On compatible servers, the launcher requests a [single-use code](Docs/API.md#account-login) and opens the account page with the code in the URL fragment. If automatic sign-in fails, the launcher shows a notice and opens the page for manual sign-in. **Rankings** opens the public standings directly.
 
 The interface supports Indonesian, English, Spanish, Portuguese, Bulgarian and Arabic. In Arabic, the layout reads right to left while the home team stays on the left of the scoreboard and timeline.
 
-### Match details
+## Match details
 
 > **Preview feature.** The current game server does not provide [goal events](Docs/API.md#optional-goal-events-for-results) yet. The [local preview server](Docs/API.md#previewing-sample-data-without-modifying-the-game-server) supplies examples. The launcher never fills in missing goals with sample data.
 
@@ -51,7 +60,14 @@ Open **Matches → Results** and select a row with a chevron. The timeline shows
 
 The recorded score stays unchanged if the event counts disagree. A **Goal details are incomplete** notice flags the mismatch. Rows without valid goal events remain plain and cannot be opened. Press **Esc** or select **×** to return to the list.
 
-### Local package checks
+<details>
+<summary><strong>View a sample match with extra time and a penalty shootout</strong></summary>
+
+![Sample 2–2 match with four goals and a separate 4–3 shootout](Docs/assets/match-en.png)
+
+</details>
+
+## Local package checks
 
 Close PES 2018 and select the game folder before downloading. The launcher checks the game's `download` folder against the catalog, `DpFileList.bin` and its own installation records. It calculates file hashes in the background and reuses them during the session while file size and modification time stay unchanged.
 
@@ -72,7 +88,8 @@ Close PES 2018 and select the game folder before downloading. The launcher check
 - **Verify & Repair** — Select missing or changed packages to restore from the local cache or a matching catalog entry. Unmanaged CPKs stay untouched. Package backups are in the game's `download\.revived-backups` folder.
 - **Launcher updates** — Optional releases appear in Settings. Required releases appear on Home. The launcher checks the file digest and signature before restarting and attempts to roll back if startup fails.
 
-### Backup and restore
+<details>
+<summary><strong>Backup and restore</strong></summary>
 
 Registering a matching CPK preserves the original file when you uninstall the package. If you approve a replacement, uninstalling restores the original CPK and its previous `DpFileList.bin` entry, if one existed. The launcher preserves the contents and relative order of unrelated manual entries and protects `dt80_*` and `LIVE*` files from replacement.
 
@@ -85,11 +102,16 @@ After a successful operation, the launcher keeps up to five backups **per locati
 
 Cleanup skips unrelated files and unrecognized folders. Locked backups may remain until a later successful operation. A cleanup failure leaves the completed operation in effect.
 
-### When Play is unavailable
+</details>
+
+<details>
+<summary><strong>When Play is unavailable</strong></summary>
 
 Check **Network** first. If HTTP and Gate pass, check the game folder, connection mappings and any pending updates. The launcher also needs a valid [version policy](Docs/API.md#windows-application-updates). If the service is down, a policy cached for the same URL works for less than 24 hours. Choose **Retry** or **Play Offline** if no valid policy is available.
 
-The game path, preferences and download cache are under `%LOCALAPPDATA%\Revived\Connect`. See [Credits.txt](Client/Credits.txt) for photography, fonts and licenses.
+The game path, preferences and download cache are under `%LOCALAPPDATA%\Revived\Connect`.
+
+</details>
 
 ## Developer setup
 
@@ -111,3 +133,9 @@ For additional checks with Node.js and WebView2, run the following scripts.
 ```
 
 To work on the UI without a live backend, follow the [local preview instructions](Docs/API.md#previewing-sample-data-without-modifying-the-game-server). In **Matches → Results**, the [sample results](Docs/examples/results.json) demonstrate a complete timeline, a partial timeline and a result without events.
+
+---
+
+[Photo credits and licenses](Client/Credits.txt) · [Web portal](https://github.com/FirdausNova/pes2018-revived-web) · Screenshots from Revived Connect 1.3.0 with sample data
+
+Unofficial fan project. Players supply their own copy of PES 2018.
