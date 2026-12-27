@@ -73,14 +73,16 @@ internal sealed partial class PatchManager {
                 if(!record.packs.Any(x=>x.name==p.name&&x.Digest==p.Digest))throw new IOException("Paket berubah. Periksa ulang.");
                 if(File.Exists(file)?FileHash(file)!=row.Original:row.Original!=null)throw new IOException("File berubah setelah diperiksa.");
                 if(Process.GetProcessesByName("PES2018").Length>0)throw new IOException("Tutup PES 2018 lebih dulu.");
+                var root=Path.Combine(dir,".revived-backups");
+                string backup=null;
                 if(row.Original==null)File.Move(tmp,file);
                 else{
-                    var root=Path.Combine(dir,".revived-backups");
                     Directory.CreateDirectory(root);NoLink(root);
-                    string backup=Path.Combine(root,"repair-"+Guid.NewGuid().ToString("N"));
+                    backup=Path.Combine(root,"repair-"+Guid.NewGuid().ToString("N"));
                     Directory.CreateDirectory(backup);
                     File.Replace(tmp,file,Path.Combine(backup,p.name));
                 }
+                TrimBackups(root,record,backup,p.name);
             }finally{if(File.Exists(tmp))File.Delete(tmp);}
         },token);
     }

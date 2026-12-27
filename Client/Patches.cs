@@ -360,7 +360,8 @@ internal sealed partial class PatchManager {
         string vault=Path.Combine(root,vaultId);
         Directory.CreateDirectory(vault);
         File.WriteAllBytes(Path.Combine(vault,"DpFileList.bin"),before);
-        if(File.Exists(Meta(dir)))File.Copy(Meta(dir),Path.Combine(vault,"packages.json"));
+        bool hadReceipt=File.Exists(Meta(dir));
+        if(hadReceipt)File.Copy(Meta(dir),Path.Combine(vault,"packages.json"));
         var saved=Path.Combine(vault,pack.name);
         bool moved=false,edited=false;
         string temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".part");
@@ -395,6 +396,7 @@ internal sealed partial class PatchManager {
             finally{if(moved){if(replace||restore)File.Replace(saved,file,null);else if(remove)File.Move(saved,file);else File.Move(file,saved);}}
             throw;
         }finally{if(File.Exists(temp))File.Delete(temp);}
+        TrimBackups(root,record,vault,replace||remove&&!keep?pack.name:null,hadReceipt);
     }
 }
 }

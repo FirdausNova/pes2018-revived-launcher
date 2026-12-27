@@ -147,11 +147,39 @@ static partial class Suite {
     Check(installed.Take(56).SequenceEqual(listed.Take(56))&&installed.Skip(104).SequenceEqual(listed.Skip(104)),"Other entries preserved");
     Check(Directory.EnumerateFiles(Path.Combine(dir,".revived-backups"),id,SearchOption.AllDirectories)
       .Any(f=>File.ReadAllBytes(f).SequenceEqual(original)),"Manual CPK backed up");
+    string rootBackup=Path.Combine(dir,".revived-backups");
+    string protectedVault=Program.Json.Deserialize<Receipt>(File.ReadAllText(meta)).origins.Single().backup;
+    string other=Path.Combine(rootBackup,"repair-"+Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(other);
+    File.WriteAllText(Path.Combine(other,"notes.txt"),"keep");
+    string[] Owned()=>Directory.GetDirectories(rootBackup).Where(d=>d!=other).ToArray();
+    async Task MakeRepair(){
+        File.WriteAllBytes(target,B("CPK edit"));
+        var issue=mgr.Inspect(game,token).Single();
+        await mgr.Repair(game,issue,new Observer(),token,null);
+        Check(File.ReadAllBytes(target).SequenceEqual(replacement),"Repair committed");
+    }
+    var repairs=new List<string>();
+    for(int i=0;i<7;i++){
+        var before=Owned();
+        await MakeRepair();
+        repairs.Add(Owned().Except(before).Single());
+    }
+    string retained=Path.Combine(rootBackup,protectedVault);
+    Check(Owned().Length==5&&repairs.Skip(3).All(Directory.Exists)&&Directory.Exists(retained),"Keep original plus newest four repairs");
+    using(var held=new FileStream(Path.Combine(repairs[3],id),FileMode.Open,FileAccess.Read,FileShare.Read)){
+        await MakeRepair();
+        Check(Owned().Length==6,"Locked backup did not abort repair");
+    }
+    Check(File.ReadAllText(Path.Combine(other,"notes.txt"))=="keep","Unknown backup contents preserved");
     var reopened=new PatchManager(cfg,game);
     using(var locked=new FileStream(meta,FileMode.Open,FileAccess.Read,FileShare.Read))
         Refuse(()=>reopened.Apply(game,id,true));
     Check(File.ReadAllBytes(index).SequenceEqual(installed)&&File.ReadAllBytes(target).SequenceEqual(replacement),"Uninstall rollback");
+    Check(Directory.Exists(repairs[3])&&Directory.Exists(retained),"Failed uninstall did not prune backups");
     reopened.Apply(game,id,true);
+    Check(!Directory.Exists(retained)&&!Directory.Exists(repairs[3]),"Released original and unlocked repair trimmed after successful uninstall");
+    Console.WriteLine("Passed: backup retention, protected original, failed uninstall, locked repair and foreign files");
     Check(File.ReadAllBytes(index).SequenceEqual(listed)&&File.ReadAllBytes(target).SequenceEqual(original),"Original file and raw entry restored after restart");
     Check(File.ReadAllBytes(duplicate).SequenceEqual(replacement),"No duplicate removed");
     File.WriteAllBytes(index,list);
@@ -175,6 +203,19 @@ static partial class Suite {
     await Install(review);
     reopened.Apply(game,id,true);
     Check(File.ReadAllBytes(target).SequenceEqual(replacement)&&File.ReadAllBytes(index).SequenceEqual(list),"Restore adopted file after upgrade");
+    var many=Enumerable.Range(1,6).Select(i=>new Pack{name="local"+i+".cpk",size=upgrade.Length,sha256=Sum(upgrade)}).ToArray();
+    routes["/dlc/patch_manifest.json"]=B(Program.Json.Serialize(new Catalog{format=1,files=many}));
+    await mgr.Refresh(token);
+    foreach(var item in many){
+        File.WriteAllBytes(Path.Combine(dir,item.name),original);
+        mgr.Apply(game,item.name,false,approved:mgr.CheckLocal(game,item,token));
+    }
+    Check(Owned().Length==6,"All six uninstall originals protected beyond limit");
+    foreach(var item in many){
+        reopened.Apply(game,item.name,true);
+        Check(File.ReadAllBytes(Path.Combine(dir,item.name)).SequenceEqual(original),"Protected original restored");
+        Check(Owned().Length==5,"Return to five backups after release");
+    }
     foreach(var name in new[]{"Dt80_custom.cpk","LiVe.cpk","LIVE_extra.cpk","live123.cpk"}){
         var reserved=p.Copy();reserved.name=name;Refuse(reserved.Validate);
     }
