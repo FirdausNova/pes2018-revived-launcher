@@ -73,6 +73,13 @@ internal partial class Shell {
  $out=Join-Path $tmp.FullName 'Release\1.3.0'
  $app=Join-Path $out 'Revived.Connect.exe'
  $data=Join-Path $out 'Revived\Connect'
+ $game=Join-Path $tmp.FullName 'MockGame'
+ New-Item -ItemType Directory -Path $data,(Join-Path $game 'download') -Force | Out-Null
+ [IO.File]::WriteAllText((Join-Path $data 'game-folder.txt'),$game)
+ [IO.File]::WriteAllText((Join-Path $game 'PES2018.exe'),'fixture')
+ $index=New-Object byte[] 3080
+ $index[0]=100
+ [IO.File]::WriteAllBytes((Join-Path $game 'download\DpFileList.bin'),$index)
  foreach($i in 1,2,3){
     $process=Start-Process -FilePath $app -ArgumentList $i -WindowStyle Hidden -PassThru
     if(!$process.WaitForExit(40000)){throw "Timeout $i"}

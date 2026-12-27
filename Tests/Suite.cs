@@ -80,6 +80,83 @@ static partial class Suite {
     routes.Remove(route);
     Console.WriteLine("Passed: player ID, account POST, escaped fragment, registry, HTTP, invalid response and timeout fallback");
  }
+ static async Task TestLocalPacks(string root,Config cfg,Dictionary<string,byte[]> routes){
+    string game=Path.Combine(root,"LocalPacks"),dir=Path.Combine(game,"download");
+    Directory.CreateDirectory(dir);
+    File.Copy(Path.Combine(root,"Suite.exe"),Path.Combine(game,"PES2018.exe"));
+    string index=Path.Combine(dir,"DpFileList.bin"),meta=Path.Combine(dir,".revived-packages.json");
+    string id="custom.cpk",target=Path.Combine(dir,id),duplicate=Path.Combine(dir,"alternative.cpk");
+    byte[] original=B("CPK old"),replacement=B("CPK new");
+    var token=CancellationToken.None;
+    var p=new Pack{name=id,size=replacement.Length,sha256=Sum(replacement),required=true};
+    var list=DpList.Update(DpList.New(),new Pack{name="dt80_data.cpk"},false);
+    var listed=DpList.Update(list,new Pack{name="CUSTOM.cpk",dp_ver=123,exe_ver=456},false);
+    listed[8+48+44]=0; // Disabled, with nonstandard padding that must survive a round trip.
+    listed[8+48+39]=77;
+    listed=DpList.Update(listed,new Pack{name="Other.cpk"},false);
+    File.WriteAllBytes(index,list);
+    var mgr=new PatchManager(cfg,game);
+    void Publish()=>routes["/dlc/patch_manifest.json"]=B(Program.Json.Serialize(new Catalog{format=1,files=new[]{p}}));
+    Publish();await mgr.Refresh(token);
+    LocalPack Scan()=>mgr.ScanLocal(game,mgr.CatalogSnapshot(),token)[id];
+    Task Install(LocalPack approval=null)=>mgr.EnsureInstalled(game,id,new Observer(),token,approved:approval);
+    File.WriteAllBytes(target,replacement);
+    Check(Scan().identical&&!Scan().listed,"Matching unlisted CPK");
+    await Install(); // The file route does not exist and there is no package cache.
+    Check(mgr.RequiredMissing(game)==null&&DpList.Names(File.ReadAllBytes(index)).Last()==id,"Register without network");
+    mgr.Apply(game,id,true);
+    Check(File.ReadAllBytes(target).SequenceEqual(replacement)&&File.ReadAllBytes(index).SequenceEqual(list),"Keep adopted file");
+    File.WriteAllBytes(index,listed);
+    await Install();mgr.Apply(game,id,true);
+    Check(File.ReadAllBytes(index).SequenceEqual(listed)&&File.Exists(target),"Adoption preserves manual entry");
+    File.Delete(target);
+    File.WriteAllBytes(duplicate,replacement);
+    var missing=Scan();
+    Check(missing.listed&&!missing.exists&&missing.duplicates.Single()=="alternative.cpk","Missing listed CPK and duplicate");
+    routes["/dlc/"+id]=replacement;
+    await Install();
+    Check(File.ReadAllBytes(index).SequenceEqual(listed),"Fill missing file without changing entry");
+    mgr.Apply(game,id,true);
+    Check(!File.Exists(target)&&File.ReadAllBytes(duplicate).SequenceEqual(replacement),"Duplicate untouched");
+    File.WriteAllBytes(target,original);
+    File.SetLastWriteTimeUtc(target,DateTime.UtcNow.AddHours(-2));
+    var stamp=File.GetLastWriteTimeUtc(target);
+    var conflict=Scan();
+    Check(conflict.conflict&&conflict.listed&&!conflict.identical,"Same size, different content");
+    var job=new PendingJob{command="required",folder=game,files=new[]{mgr.Get(id)}};
+    string jobfile=Path.Combine(game,"queue.json");
+    Check(job.PauseForReview(jobfile,conflict,false),"Required conflict pauses");
+    var paused=PendingJob.Read(jobfile);
+    Check(paused.state=="paused"&&paused.waiting=="conflict"&&paused.completed==0,"No automatic retry on restart");
+    Check(paused.PauseForReview(jobfile,conflict,false)&&!paused.PauseForReview(jobfile,conflict,true),"Only a manual resume reaches confirmation");
+    Refuse(()=>Install().GetAwaiter().GetResult());
+    File.WriteAllBytes(target,B("CPK mod"));File.SetLastWriteTimeUtc(target,stamp);
+    Check(Scan().Original==conflict.Original,"Reuse cached fingerprint");
+    Refuse(()=>mgr.Apply(game,id,false,approved:conflict));
+    Check(File.ReadAllText(target)=="CPK mod","Rehash before replacement ignores stale cache");
+    File.WriteAllBytes(target,original);File.SetLastWriteTimeUtc(target,stamp.AddSeconds(5));
+    Check(Scan().Original==Sum(original),"Timestamp invalidates fingerprint");
+    using(var locked=new FileStream(meta,FileMode.Open,FileAccess.Read,FileShare.Read))
+        Refuse(()=>mgr.Apply(game,id,false,approved:conflict));
+    Check(File.ReadAllBytes(target).SequenceEqual(original)&&File.ReadAllBytes(index).SequenceEqual(listed),"Replacement rollback");
+    await Install(conflict);
+    var installed=File.ReadAllBytes(index);
+    Check(File.ReadAllBytes(target).SequenceEqual(replacement)&&!installed.SequenceEqual(listed),"Confirmed overwrite");
+    Check(installed.Take(56).SequenceEqual(listed.Take(56))&&installed.Skip(104).SequenceEqual(listed.Skip(104)),"Other entries preserved");
+    Check(Directory.EnumerateFiles(Path.Combine(dir,".revived-backups"),id,SearchOption.AllDirectories)
+      .Any(f=>File.ReadAllBytes(f).SequenceEqual(original)),"Manual CPK backed up");
+    var reopened=new PatchManager(cfg,game);
+    using(var locked=new FileStream(meta,FileMode.Open,FileAccess.Read,FileShare.Read))
+        Refuse(()=>reopened.Apply(game,id,true));
+    Check(File.ReadAllBytes(index).SequenceEqual(installed)&&File.ReadAllBytes(target).SequenceEqual(replacement),"Uninstall rollback");
+    reopened.Apply(game,id,true);
+    Check(File.ReadAllBytes(index).SequenceEqual(listed)&&File.ReadAllBytes(target).SequenceEqual(original),"Original file and raw entry restored after restart");
+    Check(File.ReadAllBytes(duplicate).SequenceEqual(replacement),"No duplicate removed");
+    foreach(var name in new[]{"Dt80_custom.cpk","LiVe.cpk","LIVE_extra.cpk","live123.cpk"}){
+        var reserved=p.Copy();reserved.name=name;Refuse(reserved.Validate);
+    }
+    Console.WriteLine("Passed: adoption, conflicts, required pause, duplicate detection, uncached overwrite checks, rollback and exact entry restoration");
+ }
  static async Task Test(){
     var c=Config.Load();
     Check(c.httpPort==8080&&c.HasCommunity&&c.webApi.Contains(":8080/api/web/v1")&&c.community=="http://127.0.0.1:8080/api/web/v1"&&c.launcherVersion.Contains(":8080/api/web/v1/launcher")&&c.news.Contains(":8080/api/web/v1/changelog")&&c.manifest.Contains(":8080/dlc/patch_manifest.json"),"Default config uses port 8080 and /api/web/v1 for all feeds");
@@ -254,6 +331,7 @@ static partial class Suite {
         Check(File.ReadAllBytes(index).SequenceEqual(custom),"Custom list restored exactly");
         Console.WriteLine("Existing list copy: "+(expanded.Length-1)+" entries preserved, byte-identical restore");
     }
+    await TestLocalPacks(game,c,files);
     await TestV13(game,c);
     gate.Stop();server.Stop();
     Console.WriteLine("Passed: download, validation, dependencies, conflict protection, restart, uninstall, byte-identical list");
