@@ -156,6 +156,12 @@ function ranking(){
  }).join('')+'</tbody></table>':empty(k);
  return out+btn('rankings',tr('Klasemen lengkap')+' ↗')
 }
+function matchCrest(src){
+ return '<span class="crestSlot">'+(src?'<img class="ico18" src="'+h(src)+'" alt="">':'')+'</span>';
+}
+panel.addEventListener('error',e=>{
+ if(e.target.matches('.crestSlot img'))e.target.hidden=true;
+},true);
 function matches(){
  const hasComm=game.community!==false;
  const activeSection=hasComm?s.section:2;
@@ -169,9 +175,12 @@ function matches(){
     (more.length?'<details><summary>'+tr('Jadwal')+'</summary>'+more.map(y=>row(h(y.home)+' vs '+h(y.away),h(fmt(y.startsAt)),h(score(y.score)||'—'))).join('')+'</details>':'');
   }
   if(!validPair(x))return '';
-  let detail=[x.mode,activeSection===2?fmt(x.playedAt):Number.isInteger(x.minute)?x.minute+'′':tr('Berlangsung'),score(x.penalties)?'PK '+score(x.penalties):''].filter(Boolean);
+  const detail=[x.mode,fmt(x.playedAt),x.status==='interrupted'?tr('Terputus'):
+   activeSection===0?(Number.isInteger(x.minute)?x.minute+'′':tr('Berlangsung')):'',score(x.penalties)?'PK '+score(x.penalties):''].filter(Boolean);
   const hl=assetSrc(x.homeLogo,'club',x.homeTeamId),al=assetSrc(x.awayLogo,'club',x.awayTeamId);
-  return row(cellWithIcon(x.home,hl,false)+' vs '+cellWithIcon(x.away,al,false),detail.map(h).join(' · '),'<strong>'+h(x.status==='interrupted'?tr('Terputus'):score(x.score)||'—')+'</strong>')
+  return '<div class="match18"><div class="scoreboard18" dir="ltr"><bdi>'+h(x.home)+'</bdi>'+matchCrest(hl)+
+   '<strong>'+h(score(x.score)||'vs')+'</strong>'+matchCrest(al)+'<bdi>'+h(x.away)+'</bdi></div>'+
+   (detail.length?'<div class="desc">'+detail.map(v=>'<bdi>'+h(v)+'</bdi>').join(' · ')+'</div>':'')+'</div>';
  }).join('');
  return toolbar+(rows||empty(k));
 }
