@@ -173,13 +173,58 @@ function ranking(){
 function matchCrest(src){
  return '<span class="crestSlot">'+(src?'<img class="ico18" src="'+h(src)+'" alt="">':'')+'</span>';
 }
-panel.addEventListener('error',e=>{
+app.addEventListener('error',e=>{
  if(e.target.matches('.crestSlot img'))e.target.hidden=true;
 },true);
+function matchSummary(x,live=false){
+ const detail=[x.mode,fmt(x.playedAt),x.status==='interrupted'?tr('Terputus'):
+  live?(Number.isInteger(x.minute)?x.minute+'′':tr('Berlangsung')):'',score(x.penalties)?'PK '+score(x.penalties):''].filter(Boolean);
+ const hl=assetSrc(x.homeLogo,'club',x.homeTeamId),al=assetSrc(x.awayLogo,'club',x.awayTeamId);
+ return '<div class="scoreboard18" dir="ltr"><bdi>'+h(x.home)+'</bdi>'+matchCrest(hl)+
+  '<strong>'+h(score(x.score)||'vs')+'</strong>'+matchCrest(al)+'<bdi>'+h(x.away)+'</bdi></div>'+
+  (detail.length?'<div class="desc">'+detail.map(v=>'<bdi>'+h(v)+'</bdi>').join(' · ')+'</div>':'');
+}
+function matchGoals(events){
+ if(!Array.isArray(events))return [];
+ return events.filter(e=>e?.type==='goal'&&e.phase!=='shootout'&&e.shootout!==true&&
+  (e.side==='home'||e.side==='away')&&Number.isSafeInteger(e.minute)&&e.minute>=0&&
+  (e.added==null||Number.isSafeInteger(e.added)&&e.added>=0))
+  .sort((a,b)=>a.minute-b.minute||(a.added||0)-(b.added||0));
+}
+// Keep the opened result independent of periodic feed redraws.
+let renderedResults=[];
+function showMatch(i){
+ const x=renderedResults[i],goals=matchGoals(x?.events);
+ if(!goals.length)return;
+ const home=goals.filter(g=>g.side==='home').length;
+ const incomplete=score(x.score)&&(home!==x.score[0]||goals.length-home!==x.score[1]);
+ const timeline=goals.map(g=>{
+  const name=typeof g.player_name==='string'&&g.player_name.trim()||goalLabel[lang];
+  const minute=g.minute+(g.added?'+'+g.added:'')+'′';
+  return '<li class="'+g.side+'"><span class="minute18">'+h(minute)+'</span><span class="scorer18">'+
+   '<bdi>'+h(name)+'</bdi><span aria-hidden="true">⚽︎</span></span></li>';
+ }).join('');
+ const dialog=document.createElement('dialog');
+ dialog.className='matchDialog';
+ dialog.setAttribute('aria-labelledby','matchHeading');
+ dialog.innerHTML='<header><h2 id="matchHeading">'+tr('Detail laga')+'</h2><button autofocus aria-label="'+h(tr('Tutup'))+'">×</button></header>'+
+  '<div class="matchBody"><div class="line match18">'+matchSummary(x)+'</div>'+
+  '<h3>'+tr('Linimasa gol')+'</h3>'+(incomplete?'<small>'+tr('Detail gol tidak lengkap')+'</small>':'')+
+  '<ol dir="ltr">'+timeline+'</ol></div>';
+ $('.client').append(dialog);
+ dialog.querySelector('button').onclick=e=>{e.stopPropagation();dialog.close()};
+ dialog.onclose=()=>{
+  dialog.remove();
+  const index=renderedResults.findIndex(r=>r===x||x.id!=null&&r.id===x.id);
+  panel.querySelector('[data-act="match:'+index+'"]')?.focus({preventScroll:true});
+ };
+ dialog.showModal();
+}
 function matches(){
  const hasComm=game.community!==false;
  const activeSection=hasComm?s.section:2;
  const k=['live','competitions','results'][activeSection];
+ renderedResults=activeSection===2?feed.results||[]:[];
  const toolbar=hasComm?filters('section',['Berlangsung','Turnamen','Hasil akhir']):'';
  const rows=(feed[k]||[]).map((x,i)=>{
   if(activeSection===1){
@@ -189,12 +234,9 @@ function matches(){
     (more.length?'<details><summary>'+tr('Jadwal')+'</summary>'+more.map(y=>row(h(y.home)+' vs '+h(y.away),h(fmt(y.startsAt)),h(score(y.score)||'—'))).join('')+'</details>':'');
   }
   if(!validPair(x))return '';
-  const detail=[x.mode,fmt(x.playedAt),x.status==='interrupted'?tr('Terputus'):
-   activeSection===0?(Number.isInteger(x.minute)?x.minute+'′':tr('Berlangsung')):'',score(x.penalties)?'PK '+score(x.penalties):''].filter(Boolean);
-  const hl=assetSrc(x.homeLogo,'club',x.homeTeamId),al=assetSrc(x.awayLogo,'club',x.awayTeamId);
-  return '<div class="line match18"><div class="scoreboard18" dir="ltr"><bdi>'+h(x.home)+'</bdi>'+matchCrest(hl)+
-   '<strong>'+h(score(x.score)||'vs')+'</strong>'+matchCrest(al)+'<bdi>'+h(x.away)+'</bdi></div>'+
-   (detail.length?'<div class="desc">'+detail.map(v=>'<bdi>'+h(v)+'</bdi>').join(' · ')+'</div>':'')+'</div>';
+  const open=activeSection===2&&matchGoals(x.events).length?
+   '<button class="openMatch" data-act="match:'+i+'" aria-haspopup="dialog" aria-label="'+h(tr('Detail laga')+' · '+x.home+' · '+x.away)+'"></button>':'';
+  return '<div class="line match18">'+matchSummary(x,activeSection===0)+open+'</div>';
  }).join('');
  return toolbar+(rows||empty(k));
 }
@@ -304,6 +346,7 @@ app.onclick=e=>{
  if(['section','rank','league','usercat','teamcat'].includes(key)){s[key]=Number(val);draw();return}
  if(key==='to'){if(+val===1)s.section=0;go(+val);return}
  if(key==='results'){s.section=2;go(1);return}
+ if(key==='match'){showMatch(+val);return}
  if(key==='fav'){const x=feed.competitions[+val],id='fav:'+(x.id||x.name);save(id,memo(id)==='1'?'0':'1');draw();return}
  if(key==='prev'||key==='next'){s.photo=(s.photo+(key==='prev'?2:1))%3;save('photo',s.photo);draw();return}
  if(key==='closeScan'){scan=null;selected.clear();draw();return}
