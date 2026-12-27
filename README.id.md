@@ -56,7 +56,7 @@ Launcher tersedia dalam bahasa Indonesia, Inggris, Spanyol, Portugis, Bulgaria, 
 
 > **Fitur pratinjau.** Server game belum menyediakan [data gol](Docs/API.md#optional-goal-events-for-results). Kamu bisa mencobanya lewat [server pratinjau lokal](Docs/API.md#previewing-sample-data-without-modifying-the-game-server). Launcher tidak mengisi data yang hilang dengan gol fiktif.
 
-Buka **Laga → Hasil akhir** dan pilih baris bertanda panah. Linimasa menampilkan pencetak gol di sisi timnya, termasuk waktu tambahan (`45+2′`) dan babak perpanjangan waktu (`104′`). Jika nama pencetak kosong, launcher menampilkan **Gol**. Hasil adu penalti ditampilkan terpisah.
+Buka **Laga → Hasil akhir** dan pilih baris bertanda panah. Linimasa menampilkan pencetak gol di sisi timnya, termasuk waktu tambahan (`45+2′`) dan babak perpanjangan waktu (`104′`). Jika tersedia, nama pemberi assist muncul di bawah pencetak gol. Jika nama pencetak kosong, launcher menampilkan **Gol**. Hasil adu penalti ditampilkan terpisah.
 
 Jika jumlah gol salah satu tim berbeda dari skor, muncul catatan **Detail gol tidak lengkap**. Skor tetap mengikuti hasil pertandingan. Baris tanpa data gol yang valid tidak bisa dibuka. Tekan **Esc** atau pilih **×** untuk kembali.
 

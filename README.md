@@ -56,7 +56,7 @@ The interface supports Indonesian, English, Spanish, Portuguese, Bulgarian and A
 
 > **Preview feature.** The current game server does not provide [goal events](Docs/API.md#optional-goal-events-for-results) yet. The [local preview server](Docs/API.md#previewing-sample-data-without-modifying-the-game-server) supplies examples. The launcher never fills in missing goals with sample data.
 
-Open **Matches → Results** and select a row with a chevron. The timeline shows each scorer on their team's side, including stoppage time (`45+2′`) and extra time (`104′`). An unnamed scorer appears as **Goal**. Shootout totals appear separately from the timeline.
+Open **Matches → Results** and select a row with a chevron. The timeline shows each scorer on their team's side, including stoppage time (`45+2′`) and extra time (`104′`). When the feed identifies who assisted a goal, their name appears below the scorer. An unnamed scorer appears as **Goal**. Shootout totals appear separately from the timeline.
 
 The recorded score stays unchanged if the event counts disagree. A **Goal details are incomplete** notice flags the mismatch. Rows without valid goal events remain plain and cannot be opened. Press **Esc** or select **×** to return to the list.
 
