@@ -22,7 +22,7 @@ try {
                 if(size=="min")Size=MinimumSize;
                 else WindowState=FormWindowState.Maximized;
                 await Task.Delay(350);
-                foreach(var locale in new[]{"id","ar"}){
+                foreach(var locale in new[]{"en","es","pt","bg","ar","id"}){
                     await CheckJs("lang='"+locale+"';s.section=2;go(1);"+
                       @"if(panel.querySelectorAll('.openMatch').length!==2||panel.querySelector('.match18:last-child button'))return 'fallback';
                         panel.querySelector('.openMatch').click();");
@@ -34,6 +34,10 @@ try {
                         if(d.querySelector('small')||!d.innerText.includes('PK 4 – 3'))return 'shootout';
                         if([...d.querySelectorAll('.minute18')].map(n=>n.textContent).join(',')!=='12′,45+2′,104′,120+1′')return 'minutes';
                         if(!d.innerText.includes(goalLabel[lang]))return 'anonymous goal';
+                        const assists=[...d.querySelectorAll('.assist18')];
+                        if(assists.length!==2||assists.some(a=>!a.textContent.startsWith(tr('Assist')+' · ')))return 'assist labels';
+                        if(d.querySelector('.home .assist18 bdi').textContent!=='R. Wijaya'||
+                           d.querySelector('.away .assist18 bdi').textContent!=='F. Ramadhan')return 'assist sides';
                         if(d.querySelector('.home bdi').getBoundingClientRect().right>d.querySelector('.away bdi').getBoundingClientRect().left)return 'sides';
                         draw();if(!d.open)return 'refresh';");
                     using(var shot=File.Create(size+locale+".png"))
@@ -58,14 +62,16 @@ try {
                 const invalid=[null,{...goal,side:'other'},{...goal,minute:-1},{...goal,added:'2'},
                     {...goal,type:'shootout_goal'},{...goal,phase:'shootout'},{...goal,type:'assist'}];
                 if(matchGoals(invalid).length||matchGoals([]).length||matchGoals({}).length)return 'invalid events';
-                const events=[...invalid,{...goal,minute:46},{...goal,added:2},{...goal,added:1},goal];
+                const events=[...invalid,{...goal,minute:46,assist_name:null},{...goal,added:2,assist_name:'  '},
+                    {...goal,added:1,assist_name:42},{...goal,assist_name:unsafe}];
                 feed.results=[{home:unsafe,away:unsafe,mode:unsafe,score:[2,2],events}];draw();
                 panel.querySelector('.openMatch').click();
                 const d=$('dialog[open]');
                 if(d.querySelector('img')||panel.querySelector('img')||!d.innerText.includes(unsafe))return 'unescaped';
+                if(d.querySelectorAll('.assist18').length!==1||d.querySelector('.assist18 bdi').textContent!==unsafe)return 'assist validation';
                 if(!d.querySelector('small'))return 'mismatched sides';
                 if([...d.querySelectorAll('.minute18')].map(n=>n.textContent).join(',')!=='45′,45+1′,45+2′,46′')return 'sort';
-                d.close();feed.results[0].events=Array(20).fill({...goal,player_name:'a'.repeat(160)});draw();
+                d.close();feed.results[0].events=Array(20).fill({...goal,player_name:'a'.repeat(160),assist_name:'b'.repeat(160)});draw();
                 panel.querySelector('.openMatch').click();
                 const body=$('dialog[open] .matchBody');
                 if(body.scrollWidth>body.clientWidth||body.scrollHeight<=body.clientHeight)return 'long timeline';");

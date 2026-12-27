@@ -16,10 +16,10 @@
         3
       ],
       "events": [
-        {"type":"goal","side":"away","minute":12,"player_name":"R. Putra"},
-        {"type":"goal","side":"home","minute":45,"added":2,"player_name":"A. Pratama"},
+        {"type":"goal","side":"away","minute":12,"player_name":"R. Putra","assist_name":"F. Ramadhan"},
+        {"type":"goal","side":"home","minute":45,"added":2,"player_name":"A. Pratama","assist_name":"R. Wijaya"},
         {"type":"goal","side":"away","minute":104,"player_name":""},
-        {"type":"goal","side":"home","minute":120,"added":1,"player_name":"D. Saputra"}
+        {"type":"goal","side":"home","minute":120,"added":1,"player_name":"D. Saputra","assist_name":""}
       ],
       "status": "final"
     },

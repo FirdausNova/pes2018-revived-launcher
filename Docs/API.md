@@ -109,7 +109,7 @@ If the DWORD is missing, unreadable or zero, the launcher skips the POST. A non-
   "score": [1, 1],
   "penalties": [4, 3],
   "events": [
-    {"type":"goal","side":"home","minute":45,"added":2,"player_name":"A. Pratama"},
+    {"type":"goal","side":"home","minute":45,"added":2,"player_name":"A. Pratama","assist_name":"R. Wijaya"},
     {"type":"goal","side":"away","minute":104,"player_name":""}
   ]
 }
@@ -122,6 +122,9 @@ If the DWORD is missing, unreadable or zero, the launcher skips the POST. A non-
 | `minute` | Nonnegative integer match minute, including extra time beyond 90. |
 | `added` | Optional nonnegative integer for stoppage time. Minute 45 with 2 added minutes displays as `45+2′` and sorts before minute 46. Omit or use zero for ordinary minutes. |
 | `player_name` | Optional plain text. A missing, blank or empty name displays the localized word for “Goal”. |
+| `assist_name` | Optional plain text naming the player who assisted this goal. The launcher shows it below the scorer. Omit it when no assist is known. Null, blank and non-string values leave the assist line hidden. |
+
+An assist belongs to its goal and never adds a separate timeline entry or changes the score. Only supply a name when the assist is linked to that specific goal. Aggregate leaderboard totals cannot establish this link.
 
 The UI opens details only for results with at least one valid goal. Missing, empty or unusable events leave a plain result row. Goals are ordered by minute, then added time, preserving feed order for ties. The recorded `score` remains authoritative. If either team's goal count differs from its score, a small “Goal details are incomplete” notice appears. Shootout totals never count toward this comparison. The launcher never generates missing events.
 
