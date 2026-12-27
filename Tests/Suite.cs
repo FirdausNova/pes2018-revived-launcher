@@ -134,6 +134,8 @@ static partial class Suite {
     Check(Scan().Original==conflict.Original,"Reuse cached fingerprint");
     Refuse(()=>mgr.Apply(game,id,false,approved:conflict));
     Check(File.ReadAllText(target)=="CPK mod","Rehash before replacement ignores stale cache");
+    File.SetLastWriteTimeUtc(target,stamp.AddSeconds(2));
+    Check(Scan().Original==Sum(B("CPK mod")),"Changed modification time triggers a new hash");
     File.WriteAllBytes(target,original);File.SetLastWriteTimeUtc(target,stamp.AddSeconds(5));
     Check(Scan().Original==Sum(original),"Timestamp invalidates fingerprint");
     using(var locked=new FileStream(meta,FileMode.Open,FileAccess.Read,FileShare.Read))
@@ -152,6 +154,27 @@ static partial class Suite {
     reopened.Apply(game,id,true);
     Check(File.ReadAllBytes(index).SequenceEqual(listed)&&File.ReadAllBytes(target).SequenceEqual(original),"Original file and raw entry restored after restart");
     Check(File.ReadAllBytes(duplicate).SequenceEqual(replacement),"No duplicate removed");
+    File.WriteAllBytes(index,list);
+    await Install(Scan());
+    Check(DpList.Names(File.ReadAllBytes(index)).Last()==id,"Replacing an unlisted file adds the launcher entry");
+    mgr.Apply(game,id,true);
+    Check(File.ReadAllBytes(index).SequenceEqual(list)&&File.ReadAllBytes(target).SequenceEqual(original),"Unlisted conflict restored without entry");
+    File.WriteAllBytes(target,replacement);
+    File.SetLastWriteTimeUtc(target,stamp.AddSeconds(10));
+    using(var cancel=new CancellationTokenSource()){
+        Check(mgr.CheckLocal(game,mgr.Get(id),cancel.Token).identical,"Cancellable background hash");
+    }
+    await Install();
+    var upgrade=B("CPK upgrade");
+    p.size=upgrade.Length;p.sha256=Sum(upgrade);Publish();
+    routes["/dlc/"+id]=upgrade;
+    await mgr.Refresh(token);
+    var review=Scan();
+    Check(review.conflict,"First update of adopted CPK needs approval");
+    Refuse(()=>Install().GetAwaiter().GetResult());
+    await Install(review);
+    reopened.Apply(game,id,true);
+    Check(File.ReadAllBytes(target).SequenceEqual(replacement)&&File.ReadAllBytes(index).SequenceEqual(list),"Restore adopted file after upgrade");
     foreach(var name in new[]{"Dt80_custom.cpk","LiVe.cpk","LIVE_extra.cpk","live123.cpk"}){
         var reserved=p.Copy();reserved.name=name;Refuse(reserved.Validate);
     }

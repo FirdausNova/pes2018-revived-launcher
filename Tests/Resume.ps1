@@ -14,7 +14,7 @@ try {
  @'
 const fs=require('fs'),crypto=require('crypto');
 const payload=Buffer.alloc(4194304,3);payload.write('CPK ');
-const info={name:'test.cpk',title:'Test',size:payload.length,sha256:crypto.createHash('sha256').update(payload).digest('hex')};
+const info={name:'test.cpk',title:'Test',required:true,size:payload.length,sha256:crypto.createHash('sha256').update(payload).digest('hex')};
 fs.writeFileSync('sha.txt',info.sha256);
 require('http').createServer((q,r)=>{
  if(q.url==='/test.cpk'){
@@ -59,7 +59,27 @@ internal partial class Shell {
                     await web.ExecuteScriptAsync("panel.querySelector('[data-act=resume]')?.click()");
                 }
                 if(run==2&&transfer!=null&&patches.Received(job.files[0])>1850000){Close();return;}
-                if(run==3&&job==null&&transfer==null&&Directory.GetFiles(Path.Combine(Program.Data,"Packages"),"*.cpk").Length==1){Close();return;}
+                if(run==3&&job==null&&transfer==null&&Directory.GetFiles(Path.Combine(Program.Data,"Packages"),"*.cpk").Length==1){
+                    File.WriteAllText(Path.Combine(folder,"download","test.cpk"),"CPK manual");
+                    var pending=new PendingJob{command="required",folder=folder,files=new[]{PendingJob.Snapshot(patches.Get("test.cpk"))}};
+                    pending.Save(jobPath,"active");
+                    Close();return;
+                }
+                if(run>=4&&job?.state=="paused"&&transfer==null){
+                    await Task.Delay(450);
+                    if(job.waiting!="conflict"||job.completed!=0||transfer!=null)throw new Exception("Required conflict resumed");
+                    var check=await web.ExecuteScriptAsync(@"(()=>{
+                        if(!localPacks?.['test.cpk']?.conflict)return 'missing local status';
+                        for(const code of langCodes){
+                            lang=code;draw();
+                            if(!panel.querySelector('[data-act=offline]')||!panel.querySelector('[data-act=resume]')||
+                                !panel.innerText.includes('test.cpk')||!panel.innerText.includes(tr('Bentrok')))return code;
+                        }
+                        return 'pass';
+                    })()");
+                    if(check!="\"pass\"")throw new Exception("Conflict UI "+check);
+                    Close();return;
+                }
             }
             throw new Exception("Timeout "+run+" "+await view.CoreWebView2.ExecuteScriptAsync("document.body.innerText"));
         }catch(Exception e){File.WriteAllText(Path.Combine(Program.Data,"failed.txt"),e.ToString());Environment.Exit(2);}
@@ -80,7 +100,7 @@ internal partial class Shell {
  $index=New-Object byte[] 3080
  $index[0]=100
  [IO.File]::WriteAllBytes((Join-Path $game 'download\DpFileList.bin'),$index)
- foreach($i in 1,2,3){
+ foreach($i in 1,2,3,4,5){
     $process=Start-Process -FilePath $app -ArgumentList $i -WindowStyle Hidden -PassThru
     if(!$process.WaitForExit(40000)){throw "Timeout $i"}
     if($process.ExitCode -ne 0){throw (Get-Content "$data\failed.txt" -Raw)}
@@ -90,9 +110,11 @@ internal partial class Shell {
     }
  }
  $offsets=@(Get-Content requests.log)
+ if([IO.File]::ReadAllText((Join-Path $game 'download\test.cpk')) -ne 'CPK manual'){throw 'Manual CPK changed'}
+ Write-Output 'Passed: required conflict pauses across restart with review and offline controls in six locales'
  $sum=Get-Content sha.txt
  if($offsets.Count -ne 3 -or [long]$offsets[1] -lt 500000 -or [long]$offsets[2] -lt 1850000 -or (Get-FileHash "$data\Packages\$sum.cpk").Hash -ne $sum){throw 'Restart offsets or digest mismatch'}
- Write-Output ("Passed: three app starts, user pause, manual resume, active close, auto resume, SHA-256. Offsets "+($offsets -join ', '))
+ Write-Output ("Passed: five app starts, user pause, manual resume, active close, auto resume, SHA-256. Offsets "+($offsets -join ', '))
 }finally{
  if($fixture -and !$fixture.HasExited){Stop-Process -Id $fixture.Id}
  Pop-Location
