@@ -32,19 +32,53 @@ static partial class Suite {
         string method=parts[0],url=parts[1],hdr;int len=0;
         while(!string.IsNullOrEmpty(hdr=await input.ReadLineAsync()))
             if(hdr.StartsWith("Content-Length:",StringComparison.OrdinalIgnoreCase))int.TryParse(hdr.Split(':')[1].Trim(),out len);
-        if(len>0){var bodyChars=new char[len];await input.ReadBlockAsync(bodyChars,0,len);}
+        var bodyChars=new char[len];
+        if(len>0)await input.ReadBlockAsync(bodyChars,0,len);
+        if(url.EndsWith("/auth/code")&&new string(bodyChars)!="{\"steam_id\":\"76561197960265729\"}")url="/invalid-body";
         string key=routes.ContainsKey(method+" "+url)?method+" "+url:url;
         bool ok=routes.TryGetValue(key,out var file);
         if(ok&&file.Length>=5&&file[0]==(byte)'!'&&file[1]==(byte)'S'&&file[2]==(byte)'L'&&file[3]==(byte)'O'&&file[4]==(byte)'W'){
             await Task.Delay(500);file=file.Skip(5).ToArray();
         }
         string statusLine="200 OK";
+        if(ok&&file.Length>=8&&Encoding.ASCII.GetString(file,0,8)=="!TIMEOUT"){
+            await Task.Delay(6500);
+            file=file.Skip(8).ToArray();
+        }
         if(!ok){statusLine="404 Not Found";file=B("{}");}
+        else if(file.Length>=4&&Encoding.ASCII.GetString(file,0,4)=="!400"){statusLine="400 Bad Request";file=file.Skip(4).ToArray();}
+        else if(file.Length>=4&&Encoding.ASCII.GetString(file,0,4)=="!429"){statusLine="429 Too Many Requests";file=file.Skip(4).ToArray();}
         else if(file.Length>=4&&file[0]==(byte)'!'&&file[1]==(byte)'5'&&file[2]==(byte)'0'&&file[3]==(byte)'3'){statusLine="503 Service Unavailable";file=file.Skip(4).ToArray();}
         else if(file.Length>=4&&file[0]==(byte)'!'&&file[1]==(byte)'4'&&file[2]==(byte)'0'&&file[3]==(byte)'3'){statusLine="403 Forbidden";file=file.Skip(4).ToArray();}
         var head=B("HTTP/1.1 "+statusLine+"\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: "+file.Length+"\r\nConnection: close\r\n\r\n");
         try{await stream.WriteAsync(head,0,head.Length);await stream.WriteAsync(file,0,file.Length);}catch(IOException){}
     }
+ }
+ static async Task TestAccount(string api,Dictionary<string,byte[]> routes){
+    Check(AccountLogin.PlayerId(1)=="76561197960265729","Player ID conversion");
+    Check(AccountLogin.PlayerId(-1)=="76561202255233023","Unsigned DWORD conversion");
+    Check(AccountLogin.PlayerId(0)==null&&AccountLogin.PlayerId(null)==null&&AccountLogin.PlayerId("1")==null,"Missing or invalid DWORD");
+    var cfg=new Config{webApi=api+"/",portal="https://example.invalid/base/"};
+    const string page="https://example.invalid/base/id/account/";
+    const string route="POST /api/web/v1/auth/code";
+    const string success="{\"ok\":true,\"code\":\"a +/?#&=%\",\"expires_in\":60}";
+    routes[route]=B(success);
+    var result=await AccountLogin.Resolve(cfg,()=>1,CancellationToken.None);
+    Check(!result.fallback&&result.url==page+"#code=a%20%2B%2F%3F%23%26%3D%25","Account POST and escaped fragment");
+    async Task Fallback(Func<object> read){
+        var failed=await AccountLogin.Resolve(cfg,read,CancellationToken.None);
+        Check(failed.fallback&&failed.url==page,"Account fallback without fragment or query");
+    }
+    await Fallback(()=>null);
+    await Fallback(()=>0);
+    await Fallback(()=>throw new UnauthorizedAccessException());
+    foreach(string response in new[]{"!400"+success,"!403"+success,"!429"+success,"!503"+success,
+        "invalid","{\"ok\":false}","{\"ok\":true,\"expires_in\":60}",success.Replace("60","0"),"!TIMEOUT"+success}){
+        routes[route]=B(response);
+        await Fallback(()=>1);
+    }
+    routes.Remove(route);
+    Console.WriteLine("Passed: player ID, account POST, escaped fragment, registry, HTTP, invalid response and timeout fallback");
  }
  static async Task Test(){
     var c=Config.Load();
@@ -82,6 +116,7 @@ static partial class Suite {
     }
     files["/dlc/patch_manifest.json"]=B(Program.Json.Serialize(new Catalog{format=1,files=packs.ToArray()}));
     var serving=Serve(server,files);
+    await TestAccount(c.webApi,files);
     var responder=Task.Run(async()=>{
         var msg=await stun.ReceiveAsync();var buf=msg.Buffer;buf[0]=1;
         await stun.SendAsync(buf,buf.Length,msg.RemoteEndPoint);
