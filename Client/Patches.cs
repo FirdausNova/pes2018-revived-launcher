@@ -267,9 +267,17 @@ internal sealed partial class PatchManager {
         file.Position=0;
         if(Digest(file,p.sha256!=null)!=p.Digest)throw new InvalidDataException("Checksum paket tidak cocok.");
     }
-    static string Digest(Stream file,bool strong){
+    static string Digest(Stream file,bool strong,CancellationToken token=default){
         using HashAlgorithm hash=strong?(HashAlgorithm)SHA256.Create():MD5.Create();
-        return Hex(hash.ComputeHash(file));
+        if(!token.CanBeCanceled)return Hex(hash.ComputeHash(file));
+        var buffer=new byte[131072];
+        int count;
+        while((count=file.Read(buffer,0,buffer.Length))>0){
+            token.ThrowIfCancellationRequested();
+            hash.TransformBlock(buffer,0,count,null,0);
+        }
+        hash.TransformFinalBlock(Array.Empty<byte>(),0,0);
+        return Hex(hash.Hash);
     }
     static void Space(string dir,long need){
         var drive=new DriveInfo(Path.GetPathRoot(dir));

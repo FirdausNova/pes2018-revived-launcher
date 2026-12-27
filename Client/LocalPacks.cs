@@ -23,8 +23,7 @@ internal sealed partial class PatchManager {
         long size=file.Length,ticks=file.LastWriteTimeUtc.Ticks;
         if(fingerprints.TryGetValue(key,out var hit)&&hit.size==size&&hit.ticks==ticks)return hit.digest;
         using var input=file.OpenRead();
-        using var cancel=token.Register(input.Dispose);
-        var value=Digest(input,strong);
+        var value=Digest(input,strong,token);
         file.Refresh();
         if(file.Length!=size||file.LastWriteTimeUtc.Ticks!=ticks)throw new IOException("File berubah setelah diperiksa.");
         fingerprints[key]=(size,ticks,value);
@@ -54,9 +53,9 @@ internal sealed partial class PatchManager {
                 var row=new LocalPack{Name=p.name,exists=file!=null,listed=names.Contains(p.name),Index=Hash(bytes)};
                 row.identical=file!=null&&Matches(file,p);
                 bool adopted=state.origins.Any(x=>SameName(x.name,p.name)&&x.adopted&&x.backup==null);
-                row.conflict=(old==null||adopted)&&file!=null&&!row.identical;
-                if(row.conflict)row.Original=CachedDigest(file,true,token);
                 row.damaged=old!=null&&(!row.listed||file==null||!Matches(file,old));
+                row.conflict=(old==null||adopted||row.damaged)&&file!=null&&!row.identical;
+                if(row.conflict)row.Original=CachedDigest(file,true,token);
                 row.duplicates=files.Where(f=>f!=file&&Matches(f,p)).Select(f=>f.Name).ToArray();
                 result.Add(p.name,row);
             }
@@ -70,6 +69,7 @@ internal sealed partial class PatchManager {
         if(row.damaged)throw new RepairNeededException(pack.name);
         var record=ReadState(Path.Combine(folder,"download"));
         if(record.packs.Count>0&&record.listHash!=row.Index)throw new IOException("Daftar CPK berubah. Perubahan manual dipertahankan.");
+        CheckGameClosed();
         return row;
     }
 }

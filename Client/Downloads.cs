@@ -23,6 +23,7 @@ internal sealed partial class PatchManager {
     internal Task Download(string id,IProgress<long> progress,CancellationToken token)=>Fetch(available[id],progress,token);
     async Task Fetch(Pack p,IProgress<long> progress,CancellationToken token){
         token.ThrowIfCancellationRequested();
+        CheckGameClosed();
         var part=Part(p);
         if(File.Exists(part)){
             NoLink(part);

@@ -313,14 +313,20 @@ internal partial class Shell: Form {
         Send("game",new{folder,found=Found,strict=cfg.requireCatalogForOnline,community=cfg.HasCommunity,ip=cfg.server,port=cfg.httpPort,gate=cfg.gatePort,stun=cfg.stunPort,relay=cfg.relayPort,backup=Network.HasBackup()});
     }
     CancellationTokenSource localScan;
-    void Packages(){
+    string scanFolder;
+    Pack[] scanCatalog;
+    void Packages(bool refresh=false){
         Send("packages",patches.List(folder));
+        var catalog=patches.CatalogSnapshot();
+        // A periodic catalog poll must not restart the same long-running file hash.
+        if(refresh&&localScan!=null&&scanFolder==folder&&scanCatalog.Length==catalog.Length&&
+            catalog.Select((p,i)=>PendingJob.Same(p,scanCatalog[i])).All(same=>same))return;
         localScan?.Cancel();
-        if(Found)_=ScanPackages(folder,patches.CatalogSnapshot());
+        if(Found)_=ScanPackages(folder,catalog);
     }
     async Task ScanPackages(string gameFolder,Pack[] catalog){
         using var scan=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        localScan=scan;
+        localScan=scan;scanFolder=gameFolder;scanCatalog=catalog;
         try{
             var rows=await Task.Run(()=>patches.ScanLocal(gameFolder,catalog,scan.Token),scan.Token);
             if(!scan.IsCancellationRequested)Send("localPacks",rows);
@@ -384,7 +390,7 @@ internal partial class Shell: Form {
         catalogLoading=true;
         try{await patches.Refresh(lifetime.Token);Send("catalog",true);return true;}
         catch(Exception){Send("catalog",false);return false;}
-        finally{catalogLoading=false;Packages();}
+        finally{catalogLoading=false;Packages(refresh:true);}
     }
     async void OnCommand(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(e.Source!=Root+"index.html"||lifetime.IsCancellationRequested)return;
