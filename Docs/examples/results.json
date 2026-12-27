@@ -15,6 +15,12 @@
         4,
         3
       ],
+      "events": [
+        {"type":"goal","side":"away","minute":12,"player_name":"R. Putra"},
+        {"type":"goal","side":"home","minute":45,"added":2,"player_name":"A. Pratama"},
+        {"type":"goal","side":"away","minute":104,"player_name":""},
+        {"type":"goal","side":"home","minute":120,"added":1,"player_name":"D. Saputra"}
+      ],
       "status": "final"
     },
     {
@@ -27,6 +33,19 @@
         2,
         1
       ],
+      "events": [
+        {"type":"goal","side":"home","minute":7,"player_name":"F. Aditya"},
+        {"type":"goal","side":"away","minute":89,"player_name":"B. Jaya"}
+      ],
+      "status": "final"
+    },
+    {
+      "id": "m10",
+      "mode": "Friendly",
+      "playedAt": "2026-12-20T10:00:00Z",
+      "home": "Timur FC",
+      "away": "Banda City",
+      "score": [1, 0],
       "status": "final"
     }
   ]
