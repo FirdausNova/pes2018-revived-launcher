@@ -306,6 +306,7 @@ window.chrome.webview.addEventListener('message',e=>{
  const {kind,data}=e.data;
  switch(kind){
  case 'message':toast(data);return;
+ case 'accountNotice':toast(tr(data==='fallback'?'Login otomatis dengan ID Pemain gagal. Silakan masuk di web.':'Halaman akun tidak dapat dibuka.'));return;
  case 'game':game=data;break;
  case 'status':status=data;break;
  case 'checking':checking=data;break;

@@ -290,6 +290,24 @@ internal partial class Shell: Form {
             view.CoreWebView2.PostWebMessageAsJson(Program.Json.Serialize(new{kind,data}));
     }
     void Notify(string txt)=>Send("message",txt);
+    bool openingAccount;
+    async Task OpenAccount(){
+        if(openingAccount)return;
+        openingAccount=true;
+        var doubleClick=Task.Delay(SystemInformation.DoubleClickTime);
+        try{
+            var target=await Task.Run(()=>AccountLogin.Resolve(cfg,AccountLogin.ReadActiveUser,lifetime.Token));
+            if(lifetime.IsCancellationRequested)return;
+            if(target.fallback)Send("accountNotice","fallback");
+            Process.Start(new ProcessStartInfo(target.url){UseShellExecute=true});
+        }catch{
+            // Never forward a browser exception containing the login URL to the UI.
+            if(!lifetime.IsCancellationRequested)Send("accountNotice","browser");
+        }finally{
+            await doubleClick;
+            openingAccount=false;
+        }
+    }
     bool Found=>!string.IsNullOrEmpty(folder)&&File.Exists(Path.Combine(folder,"PES2018.exe"));
     void Game(){
         Send("game",new{folder,found=Found,strict=cfg.requireCatalogForOnline,community=cfg.HasCommunity,ip=cfg.server,port=cfg.httpPort,gate=cfg.gatePort,stun=cfg.stunPort,relay=cfg.relayPort,backup=Network.HasBackup()});
@@ -377,7 +395,8 @@ internal partial class Shell: Form {
                     string credits=Path.Combine(Program.Data,"Credits.txt");
                     File.WriteAllText(credits,Program.Read("Credits.txt"),Encoding.UTF8);
                     Process.Start(new ProcessStartInfo(credits){UseShellExecute=true});break;
-                case "account":case "rankings":
+                case "account":await OpenAccount();break;
+                case "rankings":
                     Process.Start(new ProcessStartInfo(cfg.portal.TrimEnd('/')+"/id/"+command+"/"){UseShellExecute=true});break;
                 case "play":case "offline":
                     launching=true;

@@ -71,6 +71,8 @@ Terkunci|Locked|Cerrada|Fechada|Заключена|مغلقة
 Klasemen lengkap|Full standings|Tabla completa|Tabela completa|Класиране|الترتيب الكامل
 Portal pemain|Player portal|Portal del jugador|Portal do jogador|Портал|بوابة اللاعب
 Profil|Profile|Perfil|Perfil|Профил|الملف الشخصي
+Login otomatis dengan ID Pemain gagal. Silakan masuk di web.|Could not sign in automatically with your Player ID. Sign in on the website.|No se pudo iniciar sesión automáticamente con tu ID de jugador. Inicia sesión en la web.|Não foi possível entrar automaticamente com seu ID de jogador. Entre pelo site.|Автоматичният вход с ID на играча бе неуспешен. Влезте в сайта.|تعذّر تسجيل الدخول تلقائيًا بمعرّف اللاعب. سجّل الدخول عبر الموقع.
+Halaman akun tidak dapat dibuka.|Could not open the account page.|No se pudo abrir la página de la cuenta.|Não foi possível abrir a página da conta.|Страницата на профила не може да се отвори.|تعذّر فتح صفحة الحساب.
 Kredit|Credits|Créditos|Créditos|Автори|حقوق النشر
 Terjangkau|Reachable|Disponible|Disponível|Достъпен|متاح
 Tidak merespons|No response|Sin respuesta|Sem resposta|Без отговор|لا استجابة
