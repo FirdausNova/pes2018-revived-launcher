@@ -200,9 +200,12 @@ function showMatch(i){
  const incomplete=score(x.score)&&(home!==x.score[0]||goals.length-home!==x.score[1]);
  const timeline=goals.map(g=>{
   const name=typeof g.player_name==='string'&&g.player_name.trim()||goalLabel[lang];
+  const assist=typeof g.assist_name==='string'&&g.assist_name.trim();
   const minute=g.minute+(g.added?'+'+g.added:'')+'′';
   return '<li class="'+g.side+'"><span class="minute18">'+h(minute)+'</span><span class="scorer18">'+
-   '<bdi>'+h(name)+'</bdi><span aria-hidden="true">⚽︎</span></span></li>';
+   '<span><bdi>'+h(name)+'</bdi>'+
+   (assist?'<span class="assist18" dir="auto">'+tr('Assist')+' · <bdi>'+h(assist)+'</bdi></span>':'')+
+   '</span><span aria-hidden="true">⚽︎</span></span></li>';
  }).join('');
  const dialog=document.createElement('dialog');
  dialog.className='matchDialog';

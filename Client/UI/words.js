@@ -66,6 +66,7 @@ Turnamen|Tournaments|Torneos|Torneios|Турнири|البطولات
 Hasil akhir|Results|Resultados|Resultados|Резултати|النتائج
 Detail laga|Match details|Detalles del partido|Detalhes da partida|Детайли за мача|تفاصيل المباراة
 Linimasa gol|Goal timeline|Cronología de goles|Linha do tempo dos gols|Хронология на головете|تسلسل الأهداف
+Assist|Assist|Asistencia|Assistência|Асистенция|تمريرة حاسمة
 Detail gol tidak lengkap|Goal details are incomplete|Faltan detalles de los goles|Dados dos gols incompletos|Данните за головете са непълни|تفاصيل الأهداف غير مكتملة
 Jadwal|Fixtures|Calendario|Calendário|Програма|الجدول
 Ikuti|Follow|Seguir|Seguir|Следвай|متابعة
