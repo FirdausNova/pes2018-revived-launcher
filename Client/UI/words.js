@@ -1,3 +1,4 @@
+const goalLabel={id:'Gol',en:'Goal',es:'Gol',pt:'Gol',bg:'Гол',ar:'هدف'};
 const words=Object.fromEntries(`Beranda|Home|Inicio|Início|Начало|الرئيسية
 Laga|Matches|Partidos|Partidas|Мачове|المباريات
 Aktivitas|Activity|Actividad|Atividade|Активност|النشاط
@@ -63,6 +64,9 @@ Menang|Wins|Victorias|Vitórias|Победи|انتصارات
 Berlangsung|Live|En vivo|Ao vivo|На живо|مباشر
 Turnamen|Tournaments|Torneos|Torneios|Турнири|البطولات
 Hasil akhir|Results|Resultados|Resultados|Резултати|النتائج
+Detail laga|Match details|Detalles del partido|Detalhes da partida|Детайли за мача|تفاصيل المباراة
+Linimasa gol|Goal timeline|Cronología de goles|Linha do tempo dos gols|Хронология на головете|تسلسل الأهداف
+Detail gol tidak lengkap|Goal details are incomplete|Faltan detalles de los goles|Dados dos gols incompletos|Данните за головете са непълни|تفاصيل الأهداف غير مكتملة
 Jadwal|Fixtures|Calendario|Calendário|Програма|الجدول
 Ikuti|Follow|Seguir|Seguir|Следвай|متابعة
 Diikuti|Following|Siguiendo|Seguindo|Следван|تتابع

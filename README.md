@@ -7,6 +7,8 @@ Revived Connect launches PES 2018, connects the game to a community server and m
 | I want to… | Start here |
 |---|---|
 | Play online or offline | [Player setup](#player-setup) |
+| Use CPKs already in my game folder | [Local package checks](#local-package-checks) · [Backup and restore](#backup-and-restore) |
+| Preview a goal timeline | [Match details](#match-details) · [Sample results](Docs/examples/results.json) |
 | Connect players to my server | [Server setup guide](Docs/Server.md) · [Example Revived.json](Docs/examples/Revived.server.json) |
 | Implement the backend or portal | [API reference](Docs/API.md) · [Account login](Docs/API.md#account-login) |
 | Build and test the launcher | [Developer setup](#developer-setup) |
@@ -30,13 +32,38 @@ Revived Connect launches PES 2018, connects the game to a community server and m
 
 | View | What you can do |
 |---|---|
-| **Activity** | Browse active lobbies, live games, recent results and player or club leaders. |
-| **Matches** | Follow live scores, tournament schedules and final results. |
+| **Activity** | Scroll through lobbies, live games and leaderboards. Recent results highlight winners and include the time and mode when available. |
+| **Matches** | Follow live scores, tournament schedules and final results. Team names and crests flank the score, with the mode and date below. |
+| **Downloads** | Register existing CPKs, review conflicts, manage downloads and repair installed packages. |
 | **Rankings** | Compare Online Divisions, myClub PvP and myClub VS COM standings. |
 | **Network** | Check HTTP, Gate and STUN. The relay port is shown for reference. |
 | **Settings** | Change the game folder or language, check for updates and open your profile. |
 
 **Profile** opens the account page in your default browser. On compatible servers, the launcher requests a one-time code to sign you in. If automatic login is unavailable, the page still opens for manual sign-in. **Rankings** opens the public standings directly.
+
+The interface supports Indonesian, English, Spanish, Portuguese, Bulgarian and Arabic. In Arabic, the layout reads right to left while the home team stays on the left of the scoreboard and timeline.
+
+### Match details
+
+> **Preview feature.** The current game server does not provide [goal events](Docs/API.md#optional-goal-events-for-results) yet. The [local preview server](Docs/API.md#previewing-sample-data-without-modifying-the-game-server) supplies examples. The launcher never fills in missing goals with sample data.
+
+Open **Matches → Results** and select a row with a chevron. The timeline shows each scorer on their team's side, including stoppage time (`45+2′`) and extra time (`104′`). An unnamed scorer appears as **Goal**. Shootout totals appear separately from the timeline.
+
+The recorded score stays unchanged if the event counts disagree. A **Goal details are incomplete** notice flags the mismatch. Rows without valid goal events remain plain and cannot be opened. Press **Esc** or select **×** to return to the list.
+
+### Local package checks
+
+Close PES 2018 and select the game folder before downloading. The launcher checks the game's `download` folder against the catalog, `DpFileList.bin` and its own installation records. It calculates file hashes in the background and reuses them during the session while file size and modification time stay unchanged.
+
+| Status in Downloads | What it means and what to do |
+|---|---|
+| **Already present** | The name, size and hash match. Choose **Register** to use the existing file without downloading it again. |
+| **Conflict** | The same filename contains different data. Choose **Review** and check the exact filename before approving a replacement. The launcher hashes the file again before overwriting it. |
+| **Duplicate** | Another filename has the same content. Check the listed names before continuing. The launcher leaves duplicates in place. |
+| **Listed · File missing** | The entry exists in `DpFileList.bin`, but the CPK is missing from disk. |
+| **Unlisted** | The CPK exists on disk without a matching entry. If it also says **Already present**, choose **Register**. |
+
+**If a required package conflicts**, the queue pauses before downloading it and stays paused across restarts. Choose **Review** to decide whether to replace the file, or use **Play Offline** while the decision is pending. For missing or changed packages already managed by the launcher, use **Verify & Repair**.
 
 ### Downloads and recovery
 
@@ -44,6 +71,19 @@ Revived Connect launches PES 2018, connects the game to a community server and m
 - **Pause or resume** — Pausing keeps partial files. Interrupted transfers resume on the next launch when possible. Manually paused transfers stay paused. If no mirror supports resuming, the current file starts over. **Cancel** asks before discarding partial data.
 - **Verify & Repair** — Select missing or changed packages to restore from the local cache or a matching catalog entry. Unmanaged CPKs stay untouched. Package backups are in the game's `download\.revived-backups` folder.
 - **Launcher updates** — Optional releases appear in Settings. Required releases appear on Home. The launcher checks the file digest and signature before restarting and attempts to roll back if startup fails.
+
+### Backup and restore
+
+Registering a matching CPK preserves the original file when you uninstall the package. If you approve a replacement, uninstalling restores the original CPK and its previous `DpFileList.bin` entry, if one existed. The launcher preserves the contents and relative order of unrelated manual entries and protects `dt80_*` and `LIVE*` files from replacement.
+
+After a successful operation, the launcher keeps up to five backups **per location**, counting protected backups first and filling the remaining slots with the newest ones.
+
+| Location | Always retained |
+|---|---|
+| `%SystemRoot%\System32\drivers\etc\R18Connect-backups` | The first HOSTS backup and the one referenced by `LastChange.json`. Each `.bak` and its `.bak.json` count as one pair. |
+| `download\.revived-backups` in the game folder | Every original file still needed for uninstall, even if that requires more than five folders. |
+
+Cleanup skips unrelated files and unrecognized folders. Locked backups may remain until a later successful operation. A cleanup failure leaves the completed operation in effect.
 
 ### When Play is unavailable
 
@@ -65,8 +105,9 @@ For additional checks with Node.js and WebView2, run the following scripts.
 
 ```powershell
 .\Tests\Views.ps1
+.\Tests\MatchDetail.ps1
 .\Tests\Resume.ps1
 .\Tests\UpdateFlow.ps1
 ```
 
-To work on the UI without a live backend, follow the [local preview instructions](Docs/API.md#previewing-sample-data-without-modifying-the-game-server).
+To work on the UI without a live backend, follow the [local preview instructions](Docs/API.md#previewing-sample-data-without-modifying-the-game-server). In **Matches → Results**, the [sample results](Docs/examples/results.json) demonstrate a complete timeline, a partial timeline and a result without events.

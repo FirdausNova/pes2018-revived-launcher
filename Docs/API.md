@@ -94,6 +94,37 @@ If the DWORD is missing, unreadable or zero, the launcher skips the POST. A non-
 - **`results`** — adds `playedAt` and `status` (`final` or `interrupted`). Optional `penalties` (e.g., `[4,3]`) are separate from regular match score. Sort newest first.
 - **`competitions`** — `id`, `name`, `startsAt`, and `status` (`upcoming`, `open`, `in_progress`, or `completed`). Optional localized `phase`, `nextMatch`, `qualifiers`, `playoffs`, and `results`. Each playoff stage has `round` and `matches` (`home`, `away`, plus optional `startsAt`, `score`, `penalties`). The Follow toggle stores bookmarks locally in the launcher.
 
+### Optional goal events for results
+
+**Proposed only — not yet available on the server.** The launcher preview reads the optional `events` array from each item in `GET /api/web/v1/results`. No separate request is needed. See [the preview fixture](examples/results.json) for complete, partial and absent event data.
+
+```json
+{
+  "id": "m12",
+  "home": "Garuda FC",
+  "away": "Timur FC",
+  "mode": "Friendly",
+  "playedAt": "2026-12-21T13:45:00Z",
+  "status": "final",
+  "score": [1, 1],
+  "penalties": [4, 3],
+  "events": [
+    {"type":"goal","side":"home","minute":45,"added":2,"player_name":"A. Pratama"},
+    {"type":"goal","side":"away","minute":104,"player_name":""}
+  ]
+}
+```
+
+| Event field | Meaning |
+|---|---|
+| `type` | Only `"goal"` contributes to the timeline. Exclude shootout kicks from goal events. Send the shootout totals in the result's separate `penalties` array. |
+| `side` | `"home"` or `"away"`, identifying the scoring team. |
+| `minute` | Nonnegative integer match minute, including extra time beyond 90. |
+| `added` | Optional nonnegative integer for stoppage time. Minute 45 with 2 added minutes displays as `45+2′` and sorts before minute 46. Omit or use zero for ordinary minutes. |
+| `player_name` | Optional plain text. A missing, blank or empty name displays the localized word for “Goal”. |
+
+The UI opens details only for results with at least one valid goal. Missing, empty or unusable events leave a plain result row. Goals are ordered by minute, then added time, preserving feed order for ties. The recorded `score` remains authoritative. If either team's goal count differs from its score, a small “Goal details are incomplete” notice appears. Shootout totals never count toward this comparison. The launcher never generates missing events.
+
 ### Rankings
 
 **`rankings`** uses `rank`, `player`, `division` (1–12), `points`, and `rating`. The launcher displays rows in server-provided rank order; use a deterministic tie-breaker.
