@@ -1,6 +1,6 @@
 # API Reference for PES 2018 Revived Connect 1.3
 
-This document describes the HTTP contracts used by the `Release/1.3.0` executable. The client uses **HTTP GET to read public data only**. The launcher does not send credentials, access the game database directly, or require admin tokens. All names, statistics, and dates inside `examples/` are sample fixtures.
+This document describes the HTTP contracts used by the `Release/1.3.0` executable. The client reads public data with GET and requests a one-time login code with POST when a player selects Profile. The launcher does not access the game database directly or require admin tokens. All names, statistics, and dates inside `examples/` are sample fixtures.
 
 ## Starting from three services
 
@@ -32,6 +32,7 @@ All paths are relative to `community` unless marked as a full URL or game server
 
 | Method & Path | Example JSON | Usage | Availability in backend |
 |---|---|---|---|
+| `POST /api/web/v1/auth/code` | [Account login](#account-login) | One-time browser sign-in | Requires a compatible backend and portal |
 | `GET /health` on game server | [health](examples/health.json) | HTTP health status | Served by `pes18_server/http_server.py` |
 | `GET /api/web/v1/launcher` | [launcher_version](examples/launcher_version.json) | Mandatory or optional EXE updates (`{"ok": true, "release": {...}}`) | Served by `pes18_server/http_web_api.py` (`503` when unconfigured) |
 | `GET /api/web/v1/status` | [status](examples/status.json) | Online player, lobby, and live match counts (`{"ok": true, "counts": {...}}`) | Served by `pes18_server/http_web_api.py` |
@@ -50,12 +51,35 @@ All paths are relative to `community` unless marked as a full URL or game server
 
 ### HTTP rules
 
-- Return HTTP 200 with UTF-8 JSON, ideally `Content-Type: application/json; charset=utf-8`. Avoid redirects, HTML login pages, cookies, and auth tokens. Requests are plain GET with no body or required query parameters.
+- Return HTTP 200 with UTF-8 JSON, ideally `Content-Type: application/json; charset=utf-8`. Avoid redirects, HTML login pages, cookies, and auth tokens. Public feed requests use GET with no body or required query parameters.
 - News and community feeds use the `{"items":[...]}` envelope. Return `{"items":[]}` when the service is healthy but empty. Return HTTP 503 when upstream data is unavailable. Non-200 responses, malformed JSON, or timeouts render as unavailable — never coerce failed requests to `0`.
 - Per-endpoint JSON limit is 1 MiB before parsing, with up to 500 items read. Return newest entries first. There is no pagination in 1.3. Serve uncompressed JSON. Timeouts are 3 seconds for health checks and 6 seconds for feeds and manifests. The launcher refreshes community feeds roughly every 30 seconds while active; the patch catalog is polled separately. Always return fresh snapshots and move completed matches out of `live`.
 - Follow the field types in the examples. Send numeric values as JSON numbers and timestamps as ISO 8601 strings with timezone (e.g., `2026-12-26T12:00:00Z`). The launcher converts timestamps to local time. Use stable IDs, public display names, and plain text. Never expose player IP addresses, SteamIDs, tokens, or login credentials.
 - Health returns `{"status":"ok","game":"PES2018"}`. Gate accepts TCP connections. STUN answers RFC 5389 Binding Requests. Relay status is informational only. Passing HTTP health alone does not guarantee match completion.
 - Connect configures the 8 PES 2018 domains listed in `Client/HostsBackend.ps1`. Online Play checks HTTP health, Gate connectivity, game installation, and all 8 HOSTS entries. Community feed outages never block launching the game.
+
+## Account login
+
+Selecting **Profile** reads the `ActiveUser` DWORD under `HKCU\Software\Valve\Steam\ActiveProcess`. For a nonzero value, the launcher adds the unsigned DWORD to `76561197960265728` and sends the resulting 17 decimal digits as a JSON string. The endpoint is relative to `webApi`, independently of `community`.
+
+```http
+POST /api/web/v1/auth/code
+Content-Type: application/json; charset=utf-8
+
+{"steam_id":"<17 decimal digits>"}
+```
+
+Return HTTP 200 with a nonempty one-time code and a positive integer lifetime in seconds. Use `Cache-Control: no-store`.
+
+```json
+{"ok":true,"code":"<one-time code>","expires_in":60}
+```
+
+The launcher opens `{portal}/id/account/#code=<percent-encoded code>` in the system browser. The portal must read the fragment in client-side code, clear it from browser history and redeem the code once before it expires. The fragment is absent from the initial HTTP request. Never put the code in the query string. Use HTTPS in production and keep identifiers and codes out of logs, files and notifications.
+
+**Server responsibility.** A caller can supply any player ID. Require independent proof of account ownership, such as an existing verified session linked to that ID, before issuing a code. Reject unverified requests with HTTP 403. The launcher sends no additional proof in this request.
+
+If the DWORD is missing, unreadable or zero, the launcher skips the POST. A non-200 response (including 400, 403, 429 or 503), invalid payload, network failure or six-second timeout also falls back to `{portal}/id/account/` with a brief localized notice. Double clicks share a single attempt. Rankings still opens `{portal}/id/rankings/` directly. The bundled preview server does not issue login codes.
 
 ## Endpoint payload reference
 

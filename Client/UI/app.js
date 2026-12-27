@@ -112,25 +112,37 @@ function home(){
  (live?btn('to:1','<span class="liveLabel">LIVE</span><span class="livePair" dir="ltr"><bdi>'+h(live.home)+'</bdi><b>'+h(score(live.score)||'vs')+'</b><bdi>'+h(live.away)+'</bdi></span>','sub18'):btn('to:6',tr('Aktivitas')+' →','sub18'))+'</div>';
 }
 function board(){
- const card=(a,b)=>'<section class="panel18"><h3>'+tr(a)+'</h3>'+b+'</section>';
- const mini=(a,b,c,live=false)=>'<div class="mini18 pair18 '+(live?'live18':'')+'"><span>'+h(a)+'</span><b>'+h(b)+'</b><span>'+h(c)+'</span></div>';
+ const card=(a,b,compact=false)=>'<section class="panel18'+(compact?' compact18':'')+'"><h3>'+tr(a)+'</h3><div class="panelBody">'+b+'</div></section>';
+ const side=(name,won)=>'<span dir="auto"'+(won?' class="winner"':'')+'>'+h(name)+'</span>';
+ const mini=(a,b,c,live=false,winner=0)=>'<div dir="ltr" class="mini18 pair18 '+(live?'live18':'')+'">'+
+  side(a,winner>0)+'<b>'+h(b)+'</b>'+side(c,winner<0)+'</div>';
  const top=metric=>{
   const rows=(feed.leaderboards||[]).filter(x=>x.metric===metric&&typeof x.name==='string'&&Number.isFinite(x.value)).sort((a,b)=>metric==='defence'?a.value-b.value:b.value-a.value);
   return rows.slice(0,6).map((x,i)=>{
    const isCrest=metric==='teams',isFace=metric==='scorers'||metric==='assists';
    const src=isCrest?assetSrc(x.image,'club',x.teamId):isFace?assetSrc(x.image,'player',x.playerId):'';
-   return '<div class="mini18"><span class="rankno">'+(i+1)+'</span>'+badge(x.name,src,isCrest)+'<span class="who18">'+h(x.name)+'<small>'+h(x.detail||'')+'</small></span><b>'+x.value+'</b></div>';
+   const detail=isCrest&&/^\s*ID\s+\d+\s*$/i.test(x.detail)?'':x.detail;
+   return '<div class="mini18"><span class="rankno">'+(i+1)+'</span>'+badge(x.name,src,isCrest)+'<span class="who18">'+h(x.name)+(detail?'<small>'+h(detail)+'</small>':'')+'</span><b>'+x.value+'</b></div>';
   }).join('')||empty('leaderboards')
  };
  const srv=feed.status?.[0];
  const counts=[srv?.onlinePlayers,Number.isInteger(srv?.activeLobbies)?srv.activeLobbies:feed.lobbies?.length,Number.isInteger(srv?.liveMatches)?srv.liveMatches:feed.live?.length,srv?.divisionsPlayers];
  const lobbies=(feed.lobbies||[]).slice(0,5).map(x=>'<div class="mini18"><span>'+h(x.name)+'<small>'+h(x.mode)+(x.locked?' · '+tr('Terkunci'):'')+'</small></span>'+h(x.players)+' / '+h(x.capacity)+'</div>').join('');
  const games=latest().slice(0,5).map(x=>mini(x.home,score(x.score)||'Live',x.away+(Number.isInteger(x.minute)?' · '+x.minute+'′':''),true)).join('');
- const results=(feed.results||[]).filter(validPair).slice(0,6).map(x=>mini(x.home,x.status==='interrupted'?tr('Terputus'):score(x.score)||'—',x.away)).join('');
+ const results=(feed.results||[]).filter(validPair).slice(0,6).map(x=>{
+  const interrupted=x.status==='interrupted',final=score(x.score);
+  let winner=!interrupted&&final?x.score[0]-x.score[1]:0;
+  if(!interrupted&&final&&!winner&&score(x.penalties))winner=x.penalties[0]-x.penalties[1];
+  const time=Number.isFinite(Date.parse(x.playedAt))?new Date(x.playedAt).toLocaleTimeString(lang,{timeStyle:'short'}):'';
+  const detail=[time,x.mode].filter(Boolean).map(h).join(' · ');
+  return mini(x.home,interrupted?tr('Terputus'):final||'—',x.away,false,winner)+(detail?'<small class="resultInfo">'+detail+'</small>':'');
+ }).join('');
  const hasComm=game.community!==false;
- return '<div class="metrics18">'+['Pemain online','Lobi aktif','Laga live','Divisi Online'].map((l,i)=>'<div><b>'+h(Number.isInteger(counts[i])?counts[i]:'—')+'</b><span>'+tr(l)+'</span></div>').join('')+'</div>'+
- '<div class="dash18">'+
- card('Lobi aktif',lobbies||empty('lobbies'))+(hasComm?card('Laga langsung',games?games+btn('to:1',tr('Laga')+' →','footlink'):empty('live')):'')+
+ const metrics=['Pemain online','Lobi aktif','Laga live'];
+ if(Number.isInteger(srv?.divisionsPlayers))metrics.push('Divisi Online');
+ return '<div class="metrics18">'+metrics.map((l,i)=>'<div><b>'+h(Number.isInteger(counts[i])?counts[i]:'—')+'</b><span>'+tr(l)+'</span></div>').join('')+'</div>'+
+ '<div class="dash18'+(hasComm?'':' limited18')+'">'+
+ card('Lobi aktif',lobbies||empty('lobbies'),!lobbies)+(hasComm?card('Laga langsung',games?games+btn('to:1',tr('Laga')+' →','footlink'):empty('live'),!games):'')+
  card('Hasil terbaru',results?results+btn('results',tr('Hasil akhir')+' →','footlink'):empty('results'))+
  (hasComm?card('Pengguna',filters('usercat',['Teraktif','Gol','Bertahan'])+top(['active','goals','defence'][s.usercat]))+
  card('Tim & pemain',filters('teamcat',['Terfavorit','Gol','Assist'])+top(['teams','scorers','assists'][s.teamcat])):'')+'</div>'
@@ -156,6 +168,12 @@ function ranking(){
  }).join('')+'</tbody></table>':empty(k);
  return out+btn('rankings',tr('Klasemen lengkap')+' ↗')
 }
+function matchCrest(src){
+ return '<span class="crestSlot">'+(src?'<img class="ico18" src="'+h(src)+'" alt="">':'')+'</span>';
+}
+panel.addEventListener('error',e=>{
+ if(e.target.matches('.crestSlot img'))e.target.hidden=true;
+},true);
 function matches(){
  const hasComm=game.community!==false;
  const activeSection=hasComm?s.section:2;
@@ -169,9 +187,12 @@ function matches(){
     (more.length?'<details><summary>'+tr('Jadwal')+'</summary>'+more.map(y=>row(h(y.home)+' vs '+h(y.away),h(fmt(y.startsAt)),h(score(y.score)||'—'))).join('')+'</details>':'');
   }
   if(!validPair(x))return '';
-  let detail=[x.mode,activeSection===2?fmt(x.playedAt):Number.isInteger(x.minute)?x.minute+'′':tr('Berlangsung'),score(x.penalties)?'PK '+score(x.penalties):''].filter(Boolean);
+  const detail=[x.mode,fmt(x.playedAt),x.status==='interrupted'?tr('Terputus'):
+   activeSection===0?(Number.isInteger(x.minute)?x.minute+'′':tr('Berlangsung')):'',score(x.penalties)?'PK '+score(x.penalties):''].filter(Boolean);
   const hl=assetSrc(x.homeLogo,'club',x.homeTeamId),al=assetSrc(x.awayLogo,'club',x.awayTeamId);
-  return row(cellWithIcon(x.home,hl,false)+' vs '+cellWithIcon(x.away,al,false),detail.map(h).join(' · '),'<strong>'+h(x.status==='interrupted'?tr('Terputus'):score(x.score)||'—')+'</strong>')
+  return '<div class="line match18"><div class="scoreboard18" dir="ltr"><bdi>'+h(x.home)+'</bdi>'+matchCrest(hl)+
+   '<strong>'+h(score(x.score)||'vs')+'</strong>'+matchCrest(al)+'<bdi>'+h(x.away)+'</bdi></div>'+
+   (detail.length?'<div class="desc">'+detail.map(v=>'<bdi>'+h(v)+'</bdi>').join(' · ')+'</div>':'')+'</div>';
  }).join('');
  return toolbar+(rows||empty(k));
 }
@@ -244,11 +265,13 @@ function articles(){
 }
 const pages=[home,matches,ranking,network,settings,packs,board,articles];
 function draw(){
+ const offsets=[...panel.querySelectorAll('.dash18,.panelBody')].map(el=>el.scrollTop);
  const prev=document.activeElement,focus=prev?.dataset.act,open=[...panel.querySelectorAll('details')].map(x=>x.open),scroll=$('.stage18').scrollTop;
  decorate();
  const output=pages[s.page]();
  panel.innerHTML=s.page===0||s.page===6?output:'<div class="banner"><h2>'+(s.page===5?'Patch Manager':h(tr(labels[s.page])))+'</h2></div><div class="sheet">'+output+'</div>';
  panel.querySelectorAll('details').forEach((x,i)=>x.open=!!open[i]);
+ panel.querySelectorAll('.dash18,.panelBody').forEach((el,i)=>el.scrollTop=offsets[i]||0);
  if(focus&&!prev.isConnected)[...panel.querySelectorAll('button')].find(b=>b.dataset.act===focus)?.focus({preventScroll:true});
  $('.stage18').scrollTop=scroll;
  app.classList.toggle('busy18',busy);
@@ -283,6 +306,7 @@ window.chrome.webview.addEventListener('message',e=>{
  const {kind,data}=e.data;
  switch(kind){
  case 'message':toast(data);return;
+ case 'accountNotice':toast(tr(data==='fallback'?'Login otomatis dengan ID Pemain gagal. Silakan masuk di web.':'Halaman akun tidak dapat dibuka.'));return;
  case 'game':game=data;break;
  case 'status':status=data;break;
  case 'checking':checking=data;break;

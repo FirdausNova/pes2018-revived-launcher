@@ -64,6 +64,17 @@ internal static class WebApi {
         return (res.StatusCode,new UTF8Encoding(false,true).GetString(mem.ToArray()).TrimStart('\uFEFF'));
     }
 
+    internal static async Task<string> RequestAccountCode(string webApi,string playerId,CancellationToken token){
+        string endpoint=new Uri(webApi).GetLeftPart(UriPartial.Path).TrimEnd('/')+"/auth/code";
+        using var req=new HttpRequestMessage(HttpMethod.Post,endpoint);
+        req.Content=new StringContent(Program.Json.Serialize(new{steam_id=playerId}),Encoding.UTF8,"application/json");
+        var (status,body)=await SendAsync(req,token,6).ConfigureAwait(false);
+        if(status!=HttpStatusCode.OK)return null;
+        var doc=UnwrapOk(body);
+        return doc.TryGetValue("code",out var value)&&value is string code&&!string.IsNullOrWhiteSpace(code)
+            &&doc.TryGetValue("expires_in",out var ttl)&&ttl is int seconds&&seconds>0?code:null;
+    }
+
     static (string code,string message) ParseError(string body){
         try{
             var doc=Program.Json.DeserializeObject(body) as Dictionary<string,object>;
