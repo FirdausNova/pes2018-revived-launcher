@@ -64,13 +64,33 @@ internal static class WebApi {
         return (res.StatusCode,new UTF8Encoding(false,true).GetString(mem.ToArray()).TrimStart('\uFEFF'));
     }
 
-    internal static async Task<string> RequestAccountCode(string webApi,string playerId,CancellationToken token){
-        string endpoint=new Uri(webApi).GetLeftPart(UriPartial.Path).TrimEnd('/')+"/auth/code";
+    static async Task<Dictionary<string,object>> PostAuth(string webApi,string path,object payload,CancellationToken token){
+        string endpoint=new Uri(webApi).GetLeftPart(UriPartial.Path).TrimEnd('/')+"/auth/"+path;
         using var req=new HttpRequestMessage(HttpMethod.Post,endpoint);
-        req.Content=new StringContent(Program.Json.Serialize(new{steam_id=playerId}),Encoding.UTF8,"application/json");
+        req.Content=new StringContent(Program.Json.Serialize(payload),Encoding.UTF8,"application/json");
         var (status,body)=await SendAsync(req,token,6).ConfigureAwait(false);
-        if(status!=HttpStatusCode.OK)return null;
-        var doc=UnwrapOk(body);
+        if(status!=HttpStatusCode.OK)throw new HttpStatusException(status,ParseError(body).code);
+        return UnwrapOk(body);
+    }
+
+    internal static async Task<(string name,string confirmToken)> PreviewLink(string api,string id,CancellationToken token){
+        var doc=await PostAuth(api,"link/preview",new{player_id=id},token).ConfigureAwait(false);
+        if(!(doc["already_linked"] is bool linked)||!(doc["player"] is Dictionary<string,object> player)
+            ||!(player["name"] is string name)||string.IsNullOrWhiteSpace(name))
+            throw new InvalidDataException();
+        if(linked)return (name,null);
+        if(!(doc["confirm_token"] is string secret)||string.IsNullOrWhiteSpace(secret)
+            ||!(doc["expires_in"] is int seconds)||seconds<=0)throw new InvalidDataException();
+        return (name,secret);
+    }
+
+    internal static async Task ConfirmLink(string api,string id,string secret,CancellationToken token){
+        var doc=await PostAuth(api,"link/confirm",new{player_id=id,confirm_token=secret},token).ConfigureAwait(false);
+        if(!true.Equals(doc["linked"]))throw new InvalidDataException();
+    }
+
+    internal static async Task<string> RequestAccountCode(string webApi,string playerId,CancellationToken token){
+        var doc=await PostAuth(webApi,"code",new{steam_id=playerId},token).ConfigureAwait(false);
         return doc.TryGetValue("code",out var value)&&value is string code&&!string.IsNullOrWhiteSpace(code)
             &&doc.TryGetValue("expires_in",out var ttl)&&ttl is int seconds&&seconds>0?code:null;
     }

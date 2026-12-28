@@ -290,15 +290,29 @@ internal partial class Shell: Form {
             view.CoreWebView2.PostWebMessageAsJson(Program.Json.Serialize(new{kind,data}));
     }
     void Notify(string txt)=>Send("message",txt);
+    TaskCompletionSource<bool> accountAnswer;
+    string accountStep;
+    async Task<bool> AskLink(string name){
+        lifetime.Token.ThrowIfCancellationRequested();
+        accountStep=name==null?"offer":"confirm";
+        var answer=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        accountAnswer=answer;
+        using var reg=lifetime.Token.Register(()=>answer.TrySetCanceled());
+        try{
+            Send("accountPrompt",new{step=accountStep,name});
+            return await answer.Task;
+        }finally{accountAnswer=null;}
+    }
     bool openingAccount;
     async Task OpenAccount(){
         if(openingAccount)return;
         openingAccount=true;
         var doubleClick=Task.Delay(SystemInformation.DoubleClickTime);
         try{
-            var target=await Task.Run(()=>AccountLogin.Resolve(cfg,AccountLogin.ReadActiveUser,lifetime.Token));
+            var target=await AccountLogin.Resolve(cfg,AccountLogin.ReadActiveUser,lifetime.Token,AskLink);
             if(lifetime.IsCancellationRequested)return;
-            if(target.fallback)Send("accountNotice","fallback");
+            if(target.notice!=null)Send("accountNotice",target.notice);
+            if(target.url==null)return;
             Process.Start(new ProcessStartInfo(target.url){UseShellExecute=true});
         }catch{
             // Never forward a browser exception containing the login URL to the UI.
@@ -402,6 +416,10 @@ internal partial class Shell: Form {
                     Game();Packages();Send("catalog",false);Send("checking",false);Send("status",new Status());
                     foreach(var key in cfg.Endpoints().Keys)Send("feed",new{name=key,items=(object)null});
                 }
+                return;
+            }
+            if(command=="accountAnswer"){
+                if(parts.Length==3&&parts[1]==accountStep)accountAnswer?.TrySetResult(parts[2]=="yes");
                 return;
             }
             if(changing||launching||preparing)return;
