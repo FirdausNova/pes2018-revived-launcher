@@ -22,6 +22,7 @@ static partial class Suite {
  }
  static byte[] B(string s)=>Encoding.UTF8.GetBytes(s);
  static string Sum(byte[] b){using var h=SHA256.Create();return BitConverter.ToString(h.ComputeHash(b)).Replace("-","").ToLowerInvariant();}
+ static int previews,confirmations;
  static async Task Serve(TcpListener l,Dictionary<string,byte[]> routes){
     while(true){
         using var peer=await l.AcceptTcpClientAsync();
@@ -35,6 +36,14 @@ static partial class Suite {
         var bodyChars=new char[len];
         if(len>0)await input.ReadBlockAsync(bodyChars,0,len);
         if(url.EndsWith("/auth/code")&&new string(bodyChars)!="{\"steam_id\":\"76561197960265729\"}")url="/invalid-body";
+        if(url.EndsWith("/auth/link/preview")){
+            previews++;
+            if(new string(bodyChars)!="{\"player_id\":\"76561197960265729\"}")url="/invalid-body";
+        }
+        if(url.EndsWith("/auth/link/confirm")){
+            confirmations++;
+            if(new string(bodyChars)!="{\"player_id\":\"76561197960265729\",\"confirm_token\":\"sample\"}")url="/invalid-body";
+        }
         string key=routes.ContainsKey(method+" "+url)?method+" "+url:url;
         bool ok=routes.TryGetValue(key,out var file);
         if(ok&&file.Length>=5&&file[0]==(byte)'!'&&file[1]==(byte)'S'&&file[2]==(byte)'L'&&file[3]==(byte)'O'&&file[4]==(byte)'W'){
@@ -46,6 +55,8 @@ static partial class Suite {
             file=file.Skip(8).ToArray();
         }
         if(!ok){statusLine="404 Not Found";file=B("{}");}
+        else if(file.Length>=4&&Encoding.ASCII.GetString(file,0,4)=="!409"){statusLine="409 Conflict";file=file.Skip(4).ToArray();}
+        else if(file.Length>=4&&Encoding.ASCII.GetString(file,0,4)=="!401"){statusLine="401 Unauthorized";file=file.Skip(4).ToArray();}
         else if(file.Length>=4&&Encoding.ASCII.GetString(file,0,4)=="!400"){statusLine="400 Bad Request";file=file.Skip(4).ToArray();}
         else if(file.Length>=4&&Encoding.ASCII.GetString(file,0,4)=="!429"){statusLine="429 Too Many Requests";file=file.Skip(4).ToArray();}
         else if(file.Length>=4&&file[0]==(byte)'!'&&file[1]==(byte)'5'&&file[2]==(byte)'0'&&file[3]==(byte)'3'){statusLine="503 Service Unavailable";file=file.Skip(4).ToArray();}
@@ -78,7 +89,65 @@ static partial class Suite {
         await Fallback(()=>1);
     }
     routes.Remove(route);
+    await TestLink(cfg,routes,route,success,page);
     Console.WriteLine("Passed: player ID, account POST, escaped fragment, registry, HTTP, invalid response and timeout fallback");
+ }
+ static async Task TestLink(Config cfg,Dictionary<string,byte[]> routes,string code,string success,string page){
+    const string preview="POST /api/web/v1/auth/link/preview",confirm="POST /api/web/v1/auth/link/confirm";
+    byte[] Error(int status,string key)=>B("!"+status+Program.Json.Serialize(new{ok=false,error=new{code=key,message="private"}}));
+    var denied=Error(403,"CODE_REQUEST_DENIED");
+    var pending=B(Program.Json.Serialize(new{ok=true,already_linked=false,player=new{name="Bima"},confirm_token="sample",expires_in=120}));
+    routes[code]=denied;
+    routes[preview]=pending;
+    routes[confirm]=B(Program.Json.Serialize(new{ok=true,linked=true}));
+    var prompts=new List<string>();
+    bool offer=false,approve=false,retry=false;
+    Task<bool> Answer(string name){
+        prompts.Add(name);
+        if(retry)routes[code]=B(success);
+        return Task.FromResult(name==null?offer:approve);
+    }
+    async Task<(string url,bool fallback,string notice)> Run(){
+        prompts.Clear();
+        previews=confirmations=0;
+        return await AccountLogin.Resolve(cfg,()=>1,CancellationToken.None,Answer);
+    }
+    var result=await Run();
+    Check(result.url==page&&prompts.SequenceEqual(new string[]{null})&&previews==0&&confirmations==0,"Manual sign-in skips linking");
+    offer=true;
+    result=await Run();
+    Check(result.url==null&&prompts.SequenceEqual(new[]{null,"Bima"})&&previews==1&&confirmations==0,"Cancel before confirm");
+    approve=true;
+    result=await Run();
+    Check(result.notice=="CODE_REQUEST_DENIED"&&prompts.Count==2&&confirmations==1,"Second denial must not loop");
+    retry=true;
+    result=await Run();
+    Check(result.url==page+"#code=a%20%2B%2F%3F%23%26%3D%25"&&previews==1&&confirmations==1&&prompts.Count==2,"Confirmed link requests fresh login");
+    routes[code]=denied;
+    routes[preview]=B(Program.Json.Serialize(new{ok=true,already_linked=true,player=new{name="Bima"}}));
+    result=await Run();
+    Check(!result.fallback&&result.url.StartsWith(page+"#code=")&&prompts.Count==1&&confirmations==0,"Existing link skips confirmation");
+    retry=false;
+    routes[code]=denied;
+    foreach(string key in new[]{"NO_ACTIVE_GAME_SESSION","MULTIPLE_ACTIVE_ACCOUNTS","PLAYER_PROFILE_MISSING","LINK_CONFLICT","ACCOUNT_ALREADY_LINKED"}){
+        routes[preview]=Error(409,key);
+        result=await Run();
+        Check(result.notice==key&&result.url==page&&confirmations==0,"Link conflict notice "+key);
+    }
+    routes[preview]=B(Program.Json.Serialize(new{ok=true,already_linked=false,player=new{name="Bima"}}));
+    result=await Run();
+    Check(result.fallback&&prompts.Count==1&&confirmations==0,"Reject missing confirmation token");
+    routes[preview]=pending;
+    routes[confirm]=Error(401,"INVALID_CONFIRM_TOKEN");
+    result=await Run();
+    Check(result.notice=="INVALID_CONFIRM_TOKEN"&&result.url==page&&confirmations==1,"Expired token cannot log in");
+    foreach(string key in new[]{"HTTPS_REQUIRED","ORIGIN_NOT_ALLOWED","private"}){
+        routes[code]=Error(403,key);
+        result=await Run();
+        Check(result.notice==(key=="private"?"fallback":key)&&prompts.Count==0&&previews==0,"Other denials never prompt or expose unknown errors");
+    }
+    routes.Remove(code);routes.Remove(preview);routes.Remove(confirm);
+    Console.WriteLine("Passed: account link consent, cancellation, retry, existing link, conflicts, expiration and privacy");
  }
  static async Task TestLocalPacks(string root,Config cfg,Dictionary<string,byte[]> routes){
     string game=Path.Combine(root,"LocalPacks"),dir=Path.Combine(game,"download");
