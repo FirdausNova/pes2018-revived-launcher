@@ -18,6 +18,29 @@ const row=(a,b,c)=>'<div class="line"><div>'+a+(b?'<p>'+b+'</p>':'')+'</div>'+c+
 const fmt=v=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'}):'';
 const communityFeeds=new Set(['live','leaderboards','competitions','pvp','vscom']);
 const empty=(name,str='Belum ada data')=>'<p class="desc">'+tr(communityFeeds.has(name)&&game.community===false?'Belum tersedia':feed[name]===undefined?'Memuat…':feed[name]===null?'Data belum tersedia':str)+'</p>';
+const accountText=key=>accountWords[key]?.[langCodes.indexOf(lang)];
+function accountPrompt({step,name}){
+ const offer=step==='offer',dialog=document.createElement('dialog');
+ dialog.className='matchDialog accountDialog';
+ dialog.setAttribute('aria-labelledby','accountHeading');
+ dialog.innerHTML='<header><h2 id="accountHeading"></h2></header><p></p><div class="group">'+
+  '<button class="minor" autofocus></button><button class="primary"></button></div>';
+ dialog.querySelector('h2').textContent=accountText('title');
+ dialog.querySelector('p').textContent=offer?accountText('offer'):
+  accountText('confirm').replace('{name}',()=> '\u2068'+name+'\u2069');
+ const [cancel,accept]=dialog.querySelectorAll('button');
+ cancel.textContent=offer?accountText('web'):tr('Batalkan');
+ accept.textContent=offer?accountText('title'):accountText('yes');
+ dialog.onclick=e=>e.stopPropagation();
+ cancel.onclick=()=>dialog.close('no');
+ accept.onclick=()=>dialog.close('yes');
+ dialog.onclose=()=>{
+  dialog.remove();
+  send('accountAnswer:'+step+':'+(dialog.returnValue==='yes'?'yes':'no'));
+ };
+ $('.client').append(dialog);
+ dialog.showModal();
+}
 function toast(v){
  clearTimeout(notice);$('.msg span').textContent=v;$('.msg').hidden=!v;
  if(v)notice=setTimeout(()=>toast(''),7800);
@@ -368,7 +391,8 @@ window.chrome.webview.addEventListener('message',e=>{
  const {kind,data}=e.data;
  switch(kind){
  case 'message':toast(data);return;
- case 'accountNotice':toast(tr(data==='fallback'?'Login otomatis dengan ID Pemain gagal. Silakan masuk di web.':'Halaman akun tidak dapat dibuka.'));return;
+ case 'accountPrompt':accountPrompt(data);return;
+ case 'accountNotice':toast(accountText(data)||tr(data!=='browser'?'Login otomatis dengan ID Pemain gagal. Silakan masuk di web.':'Halaman akun tidak dapat dibuka.'));return;
  case 'game':game=data;break;
  case 'status':status=data;break;
  case 'checking':checking=data;break;
