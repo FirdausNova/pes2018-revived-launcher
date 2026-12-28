@@ -14,7 +14,7 @@ For a deployment checklist, player configuration and connectivity tests, see the
 | `stunPort` | `3478` | STUN UDP port |
 | `relayPort` | `15000` | GameRelay port displayed on the Connection tab |
 | `portal` | `http://127.0.0.1:4321` | Astro web portal. Opens `/id/account/` and `/id/rankings/` in the browser |
-| `webApi` | `http://127.0.0.1:8080/api/web/v1` | Base for `/status`, `/rankings`, `/results`, `/lobbies` and `/auth/code`. Also supplies default news and version URLs when those settings are empty. |
+| `webApi` | `http://127.0.0.1:8080/api/web/v1` | Base for `/status`, `/rankings`, `/results`, `/lobbies`, `/auth/code` and `/auth/link/*`. Also supplies default news and version URLs when those settings are empty. |
 | `news` | `http://127.0.0.1:8080/api/web/v1/changelog` | Changelog and announcements feed URL |
 | `community` | `http://127.0.0.1:8080/api/web/v1` | Base URL for community feeds & PNG assets (`/live`, `/leaderboards`, `/competitions`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`). Empty string disables those sections in the UI |
 | `launcherVersion` | `http://127.0.0.1:8080/api/web/v1/launcher` | Launcher version policy and EXE update metadata |
@@ -35,6 +35,8 @@ All paths are relative to `community` unless marked as a full URL or game server
 | Method & Path | Example JSON | Usage | Availability in backend |
 |---|---|---|---|
 | `POST /api/web/v1/auth/code` | [Account login](#account-login) | One-time browser sign-in | Requires a compatible backend and portal |
+| `POST /api/web/v1/auth/link/preview` | [Account linking](#account-linking) | Identify the active player | Single PC or trusted LAN |
+| `POST /api/web/v1/auth/link/confirm` | [Account linking](#account-linking) | Link after explicit approval | Single-use confirmation token |
 | `GET /health` on game server | [health](examples/health.json) | HTTP health status | Served by `pes18_server/http_server.py` |
 | `GET /api/web/v1/launcher` | [launcher_version](examples/launcher_version.json) | Mandatory or optional EXE updates (`{"ok": true, "release": {...}}`) | Served by `pes18_server/http_web_api.py` (`503` when unconfigured) |
 | `GET /api/web/v1/status` | [status](examples/status.json) | Online player, lobby, and live match counts (`{"ok": true, "counts": {...}}`) | Served by `pes18_server/http_web_api.py` |
@@ -81,7 +83,26 @@ The launcher opens `{portal}/id/account/#code=<percent-encoded code>` in the sys
 
 **Server responsibility.** A caller can supply any player ID. Require independent proof of account ownership, such as an existing verified session linked to that ID, before issuing a code. Reject unverified requests with HTTP 403. The launcher sends no additional proof in this request.
 
-If the DWORD is missing, unreadable or zero, the launcher skips the POST. A non-200 response (including 400, 403, 429 or 503), invalid payload, network failure or six-second timeout also falls back to `{portal}/id/account/` with a brief localized notice. Double clicks share a single attempt. Rankings still opens `{portal}/id/rankings/` directly. The bundled preview server does not issue login codes.
+If the DWORD is missing, unreadable or zero, the launcher skips the POST. Failed requests, invalid payloads and six-second timeouts fall back to the plain account page with a localized notice. The initial HTTP 403 with `error.code` equal to `CODE_REQUEST_DENIED` offers the linking flow below first. Double clicks share one attempt. Rankings opens `{portal}/id/rankings/` directly. The bundled preview server does not issue login codes.
+
+### Account linking
+
+**Deployment limit.** Enable IP-based linking only on a single PC (`localhost_only`) or a trusted LAN (`active_session_ip`). Several players can share a public IP. Public servers must disable this flow until they can verify ownership independently in the game.
+
+A code denial can also indicate a policy restriction. The launcher lets the player open the regular sign-in page or choose **Link account**. The player must stay signed in to the game throughout the process.
+
+1. After the player chooses linking, POST `{"player_id":"<17 decimal digits>"}` to `auth/link/preview` relative to `webApi`. The server checks for exactly one active account with a player profile at the resolved client IP.
+2. If the response has `already_linked: true`, skip confirmation. Otherwise show the returned player name as plain text. Cancel or Esc at this prompt stops the operation.
+3. Only **Yes** sends `{"player_id":"<17 decimal digits>","confirm_token":"<single-use token>"}` to `auth/link/confirm`. The server rechecks the active account, IP and ID before linking. Require HTTP 200 with `ok: true` and `linked: true`.
+4. After confirmation or an existing link, retry `auth/code` once and use the normal fragment handoff. A second denial opens manual sign-in without another prompt.
+
+Example preview response for a new link
+
+```json
+{"ok":true,"already_linked":false,"confirm_token":"<single-use token>","expires_in":120,"player":{"name":"Bima"}}
+```
+
+The launcher keeps IDs and confirmation tokens in memory only. It sends neither to the WebView. Error messages come from local translations keyed by known error codes. Unknown errors use a generic sign-in notice. An expired token requires a new preview. For `MULTIPLE_ACTIVE_ACCOUNTS`, keep only one account signed in on the network. For `LINK_CONFLICT` or `ACCOUNT_ALREADY_LINKED`, ask the server operator to review the existing link.
 
 ## Endpoint payload reference
 
