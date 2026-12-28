@@ -51,7 +51,7 @@ Credits.txt
 | `requireCatalogForOnline` | Leave `false` for the initial rollout. Set to `true` when online play must require a successful catalog fetch during the session. |
 | `externalHosts` | Keep `[]` for same-origin patch files. For an external HTTPS source, list bare hostnames such as `["cdn.example.org"]` and supply SHA-256 for each package. |
 
-For a custom build, [Client/Revived.json](../Client/Revived.json) supplies embedded defaults. A file beside the EXE overrides the entire embedded configuration. The build preserves an existing `Release/1.3.0/Revived.json`. Check that copy before packaging the release. Leave the C# code, UI and HOSTS script unchanged when switching addresses.
+For public releases, package [Client/Revived.json](../Client/Revived.json) directly. The build preserves a local `Release/1.3.0/Revived.json`, which may point to a private server. For a community deployment, give players a configured copy to place beside the EXE. It overrides the embedded defaults without a rebuild.
 
 ## 3. Publish the endpoints
 
@@ -69,13 +69,14 @@ Serve the health and Gate services above and publish a valid version policy at `
 }
 ```
 
-Before offering a newer version, publish the signed EXE and [complete release metadata](API.md#windows-application-updates). The publishing script outputs the inner `release` object. The HTTP response must wrap it in `{"ok":true,"release":{...}}`. A previously working PC can reuse a cached policy for less than 24 hours for the same URL, so also test a fresh client.
+**Offering an automatic update.** Set `latest_version` to the version you are distributing. Set `minimum_version` to the oldest version you still support. Use [the publishing script](API.md#windows-application-updates) on the final EXE to generate the direct HTTPS `download_url`, byte `size`, `sha256` and `signature`. Supply the changelog and wrap the result in `{"ok":true,"release":{...}}`. The player ZIP is for manual installation. Its hash and the sample metadata in `Docs/examples` cannot validate the EXE. Test the policy on a fresh client because a cached policy may remain valid for 24 hours.
 
 ### Optional features
 
 | Feature | What to deploy |
 |---|---|
 | Activity and matches | Serve the [feed contracts](API.md#endpoint-payload-reference) with real data. Use an empty `items` array for a healthy empty feed. Configure `server.pes_game_dir` or `PES18_GAME_DIR` on a compatible backend for club and player images. |
+| Scorers and assists | Run PES 2018 Revived Server v1.2.0 or later. Set `community` to the API base ending in `/api/web/v1` and check `/leaderboards` for the `scorers` and `assists` metrics. [Per-goal assists](API.md#optional-goal-events-for-results) are optional. |
 | Profile | Implement [POST /auth/code](API.md#account-login) and portal redemption. The ID supplied by the launcher alone cannot prove ownership. If the server cannot independently verify the player, reject the request and let the player sign in on the website. |
 | Rankings | Serve the browser page separately from the JSON ranking feed. |
 | Patches | Publish [the catalog and CPKs](API.md#patch-manager). With no packages, serve `{"format":1,"files":[]}`. Test downloads before marking packages required. |

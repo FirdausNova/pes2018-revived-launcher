@@ -96,7 +96,7 @@ If the DWORD is missing, unreadable or zero, the launcher skips the POST. A non-
 
 ### Optional goal events for results
 
-**Proposed only — not yet available on the server.** The launcher preview reads the optional `events` array from each item in `GET /api/web/v1/results`. No separate request is needed. See [the preview fixture](examples/results.json) for complete, partial and absent event data.
+PES 2018 Revived Server v1.2.0 supplies goal events for recorded matches when available. The launcher reads the optional `events` array on each item in `GET /api/web/v1/results`. Version 1.2.0 exposes aggregate `scorers` and `assists` via `/api/web/v1/leaderboards`. Its public results omit per-goal `assist_name`. The [preview fixture](examples/results.json) demonstrates this optional extension, partial timelines and missing events.
 
 ```json
 {

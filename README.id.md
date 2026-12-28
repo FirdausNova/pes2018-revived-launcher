@@ -26,7 +26,7 @@
 > [!IMPORTANT]
 > Konfigurasi bawaan mengarah ke `127.0.0.1`, yaitu PC kamu sendiri. Jika server berada di komputer lain, periksa semua URL layanan di `Revived.json`. Mengganti nilai `server` saja tidak mengubah URL yang sudah tertulis.
 
-1. Ekstrak launcher ke folder yang bisa kamu tulisi. Letakkan `Revived.Connect.exe` dan `Revived.json` di folder yang sama.
+1. Ekstrak ketiga file ZIP ke satu folder yang bisa kamu tulisi. Jika memperbarui launcher, cadangkan dulu `Revived.json` lama. Untuk bermain di server komunitas, gunakan `Revived.json` dari pengelola di samping `Revived.Connect.exe`. Simpan `Credits.txt` di folder yang sama.
 2. Jalankan launcher. Di **Beranda**, pilih **Connect**, lalu cari `PES2018.exe` jika diminta.
 3. Periksa alamat server sebelum menyetujui permintaan administrator Windows. Launcher mengarahkan delapan domain game melalui HOSTS. Pengaturan ini tetap aktif setelah launcher ditutup.
 4. Selesaikan pembaruan wajib, lalu pilih **Play**. Launcher memeriksa versi, folder game, delapan entri HOSTS, layanan HTTP, dan koneksi Gate.
@@ -54,7 +54,7 @@ Launcher tersedia dalam bahasa Indonesia, Inggris, Spanyol, Portugis, Bulgaria, 
 
 ## Detail laga
 
-> **Fitur pratinjau.** Server game belum menyediakan [data gol](Docs/API.md#optional-goal-events-for-results). Kamu bisa mencobanya lewat [server pratinjau lokal](Docs/API.md#previewing-sample-data-without-modifying-the-game-server). Launcher tidak mengisi data yang hilang dengan gol fiktif.
+> **Daftar pencetak gol dan assist** memerlukan [PES 2018 Revived Server v1.2.0](https://github.com/FirdausNova/pes2018-revived/releases/tag/v1.2.0) atau lebih baru. Di detail laga, nama pemberi assist hanya muncul jika server mengirimkannya untuk gol tersebut.
 
 Buka **Laga → Hasil akhir** dan pilih baris bertanda panah. Linimasa menampilkan pencetak gol di sisi timnya, termasuk waktu tambahan (`45+2′`) dan babak perpanjangan waktu (`104′`). Jika tersedia, nama pemberi assist muncul di bawah pencetak gol. Jika nama pencetak kosong, launcher menampilkan **Gol**. Hasil adu penalti ditampilkan terpisah.
 
@@ -121,7 +121,7 @@ Gunakan PowerShell 5.1 atau 7 di Windows x64 dengan Visual Studio Build Tools da
 .\build.ps1 -Test
 ```
 
-Hasil build ada di `Release/1.3.0/Revived.Connect.exe`. File `Revived.json` yang sudah ada di sana tetap dipertahankan. Konfigurasi bawaan berasal dari [Client/Revived.json](Client/Revived.json). Tes memakai layanan lokal sementara, HOSTS tiruan, dan folder game tiruan.
+Hasil build ada di `Release/1.3.0/Revived.Connect.exe`. Untuk ZIP publik, ambil EXE hasil build, [Client/Revived.json](Client/Revived.json), dan [Client/Credits.txt](Client/Credits.txt). Build mempertahankan konfigurasi lokal di folder Release, jadi jangan salin konfigurasi dari sana. Tes memakai layanan lokal sementara, HOSTS tiruan, dan folder game tiruan.
 
 Untuk pemeriksaan tambahan dengan Node.js dan WebView2, jalankan skrip berikut.
 

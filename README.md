@@ -26,7 +26,7 @@
 > [!IMPORTANT]
 > The default configuration points to `127.0.0.1`, your own PC. For a remote server, check every service URL in `Revived.json`. Changing `server` alone leaves any explicit URLs unchanged.
 
-1. Extract the release into a folder where you have write access. Keep `Revived.Connect.exe` and the operator's `Revived.json` together.
+1. Extract all three files into a writable folder. Back up your existing `Revived.json` before upgrading. For community play, put the operator’s `Revived.json` beside `Revived.Connect.exe` and keep `Credits.txt` in the same folder.
 2. Run the launcher. On **Home**, select **Connect** and locate `PES2018.exe` if prompted.
 3. Review the server address before approving the Windows administrator prompt. Connect maps eight game domains in Windows HOSTS. The mappings remain active after the launcher closes.
 4. Complete any required updates, then choose **Play**. The launcher waits for a supported version, the correct game folder, all eight mappings, HTTP health and Gate connectivity.
@@ -54,7 +54,7 @@ The interface supports Indonesian, English, Spanish, Portuguese, Bulgarian and A
 
 ## Match details
 
-> **Preview feature.** The current game server does not provide [goal events](Docs/API.md#optional-goal-events-for-results) yet. The [local preview server](Docs/API.md#previewing-sample-data-without-modifying-the-game-server) supplies examples. The launcher never fills in missing goals with sample data.
+> **Scorer and assist leaderboards** require [PES 2018 Revived Server v1.2.0](https://github.com/FirdausNova/pes2018-revived/releases/tag/v1.2.0) or later. Match details show an assist only when the server supplies the name for that goal.
 
 Open **Matches → Results** and select a row with a chevron. The timeline shows each scorer on their team's side, including stoppage time (`45+2′`) and extra time (`104′`). When the feed identifies who assisted a goal, their name appears below the scorer. An unnamed scorer appears as **Goal**. Shootout totals appear separately from the timeline.
 
@@ -121,7 +121,7 @@ Use PowerShell 5.1 or 7 on Windows x64 with Visual Studio Build Tools and Roslyn
 .\build.ps1 -Test
 ```
 
-The build writes `Release/1.3.0/Revived.Connect.exe` and preserves an existing `Revived.json` in that directory. [Client/Revived.json](Client/Revived.json) supplies embedded defaults. Tests use temporary local services, a HOSTS fixture and a mock game directory.
+For the public ZIP, package the freshly built `Release/1.3.0/Revived.Connect.exe` with [Client/Revived.json](Client/Revived.json) and [Client/Credits.txt](Client/Credits.txt). The build preserves local settings in the Release folder, so exclude its configuration. Tests use temporary local services, a HOSTS fixture and a mock game directory.
 
 For additional checks with Node.js and WebView2, run the following scripts.
 
