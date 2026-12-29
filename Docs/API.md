@@ -13,7 +13,7 @@ For a deployment checklist, player configuration and connectivity tests, see the
 | `gatePort` | `10000` | Gate TCP port |
 | `stunPort` | `3478` | STUN UDP port |
 | `relayPort` | `15000` | GameRelay port displayed on the Connection tab |
-| `portal` | `http://127.0.0.1:4321` | Astro web portal. Opens `/id/account/` and `/id/rankings/` in the browser |
+| `portal` | `http://127.0.0.1:4321` | Astro web portal. Opens `/id/account/` in the browser |
 | `webApi` | `http://127.0.0.1:8080/api/web/v1` | Base for `/status`, `/rankings`, `/results`, `/lobbies`, `/auth/code` and `/auth/link/*`. Also supplies default news and version URLs when those settings are empty. |
 | `news` | `http://127.0.0.1:8080/api/web/v1/changelog` | Changelog and announcements feed URL |
 | `community` | `http://127.0.0.1:8080/api/web/v1` | Base URL for community feeds & PNG assets (`/live`, `/leaderboards`, `/competitions`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`). Empty string disables those sections in the UI |
@@ -83,7 +83,7 @@ The launcher opens `{portal}/id/account/#code=<percent-encoded code>` in the sys
 
 **Server responsibility.** A caller can supply any player ID. Require independent proof of account ownership, such as an existing verified session linked to that ID, before issuing a code. Reject unverified requests with HTTP 403. The launcher sends no additional proof in this request.
 
-If the DWORD is missing, unreadable or zero, the launcher skips the POST. Failed requests, invalid payloads and six-second timeouts fall back to the plain account page with a localized notice. The initial HTTP 403 with `error.code` equal to `CODE_REQUEST_DENIED` offers the linking flow below first. Double clicks share one attempt. Rankings opens `{portal}/id/rankings/` directly. The bundled preview server does not issue login codes.
+If the DWORD is missing, unreadable or zero, the launcher skips the POST. Failed requests, invalid payloads and six-second timeouts fall back to the plain account page with a localized notice. The initial HTTP 403 with `error.code` equal to `CODE_REQUEST_DENIED` offers the linking flow below first. Double clicks share one attempt. Rankings are displayed inside the launcher. The bundled preview server does not issue login codes.
 
 ### Account linking
 

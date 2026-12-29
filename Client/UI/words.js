@@ -73,7 +73,6 @@ Ikuti|Follow|Seguir|Seguir|Следвай|متابعة
 Diikuti|Following|Siguiendo|Seguindo|Следван|تتابع
 Terputus|Interrupted|Interrumpido|Interrompido|Прекъснат|انقطع
 Terkunci|Locked|Cerrada|Fechada|Заключена|مغلقة
-Klasemen lengkap|Full standings|Tabla completa|Tabela completa|Класиране|الترتيب الكامل
 Portal pemain|Player portal|Portal del jugador|Portal do jogador|Портал|بوابة اللاعب
 Profil|Profile|Perfil|Perfil|Профил|الملف الشخصي
 Login otomatis dengan ID Pemain gagal. Silakan masuk di web.|Could not sign in automatically with your Player ID. Sign in on the website.|No se pudo iniciar sesión automáticamente con tu ID de jugador. Inicia sesión en la web.|Não foi possível entrar automaticamente com seu ID de jogador. Entre pelo site.|Автоматичният вход с ID на играча бе неуспешен. Влезте в сайта.|تعذّر تسجيل الدخول تلقائيًا بمعرّف اللاعب. سجّل الدخول عبر الموقع.
