@@ -65,6 +65,36 @@ static partial class Suite {
         try{await stream.WriteAsync(head,0,head.Length);await stream.WriteAsync(file,0,file.Length);}catch(IOException){}
     }
  }
+ static async Task TestAvatars(string api,Dictionary<string,byte[]> routes,byte[] png){
+    const string stem="assets/avatar/0123456789abcdef0123456789abcdef";
+    foreach(string key in new[]{stem+".svg",stem+".jpeg",stem+"0.gif",stem.Substring(0,stem.Length-1)+".png",
+        stem.Replace("abc","xyz")+".jpg",stem+".gif?x",stem+".png/extra","../"+stem+".gif","assets/player/1.gif","assets/club/1.jpg"})
+        Check(WebApi.AvatarMime(key)==null,"Reject invalid avatar path");
+    async Task<bool> Accepted(string suffix,byte[] bytes){
+        string key=stem+suffix,path="/api/web/v1/"+key;
+        routes[path]=bytes;
+        var response=await WebApi.FetchAvatar(api,key,CancellationToken.None);
+        routes.Remove(path);
+        return response.Bytes!=null&&response.Bytes.SequenceEqual(bytes);
+    }
+    var jpeg=new byte[]{255,216,255,224,0,16,74,70,73,70,0,255,217};
+    var gif=B("GIF89a").Concat(new byte[24]).ToArray();
+    Check(WebApi.AvatarMime(stem+".jpg")=="image/jpeg"&&await Accepted(".jpg",jpeg),"JPEG avatar");
+    Check(WebApi.AvatarMime(stem+".png")=="image/png"&&await Accepted(".png",png),"PNG avatar");
+    Check(WebApi.AvatarMime(stem+".gif")=="image/gif"&&await Accepted(".gif",gif),"GIF89a avatar");
+    gif[4]=(byte)'7';
+    Check(await Accepted(".gif",gif),"GIF87a avatar");
+    Check(!await Accepted(".jpg",png)&&!await Accepted(".gif",jpeg)&&!await Accepted(".png",gif),"Reject mismatched avatar signatures");
+    Array.Resize(ref gif,2*1024*1024);
+    Check(await Accepted(".gif",gif),"Accept 2 MiB avatar");
+    Array.Resize(ref gif,gif.Length+1);
+    Check(!await Accepted(".gif",gif),"Reject oversized avatar");
+    string club="/assets/club/111.png";
+    routes["/api/web/v1"+club]=png.Concat(new byte[524288]).ToArray();
+    Check((await WebApi.FetchAssetPng(api+club,CancellationToken.None)).Bytes==null,"Club PNG limit unchanged");
+    routes.Remove("/api/web/v1"+club);
+    Console.WriteLine("Passed: avatar routes, MIME types, file signatures, 2 MiB boundary and original crest limit");
+ }
  static async Task TestAccount(string api,Dictionary<string,byte[]> routes){
     Check(AccountLogin.PlayerId(1)=="76561197960265729","Player ID conversion");
     Check(AccountLogin.PlayerId(-1)=="76561202255233023","Unsigned DWORD conversion");
@@ -350,6 +380,7 @@ static partial class Suite {
     try{await WebApi.ReadItemsFeed(c.webApi+"/lobbies",CancellationToken.None);throw new Exception("ok:false accepted");}catch(InvalidDataException){}
     files["/api/web/v1/lobbies"]=B("!503{\"ok\":false,\"error\":{\"code\":\"UNAVAILABLE\",\"message\":\"down\"}}");
     try{await WebApi.ReadItemsFeed(c.webApi+"/lobbies",CancellationToken.None);throw new Exception("503 accepted");}catch(HttpStatusException ex){Check(ex.StatusCode==HttpStatusCode.ServiceUnavailable,"503 status");}
+    await TestAvatars(c.webApi,files,fakePng);
     var okAsset=await WebApi.FetchAssetPng(c.webApi+"/assets/club/109.png",CancellationToken.None,3000);
     Check(okAsset.Bytes!=null&&okAsset.Bytes.SequenceEqual(fakePng)&&okAsset.CacheNegative,"Valid PNG asset fetched");
     var notFoundAsset=await WebApi.FetchAssetPng(c.webApi+"/assets/club/404.png",CancellationToken.None,3000);

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -25,24 +26,45 @@ internal readonly struct AssetFetchResult {
     internal AssetFetchResult(byte[] bytes,bool cacheNegative){Bytes=bytes;CacheNegative=cacheNegative;}
 }
 internal static class WebApi {
-    internal static async Task<AssetFetchResult> FetchAssetPng(string url,CancellationToken token,int timeoutMs=15000){
+    static readonly Regex AvatarRoute=new Regex(@"\Aassets/avatar/[0-9a-fA-F]{32}\.(png|jpg|gif)\z",RegexOptions.CultureInvariant);
+    internal static string AvatarMime(string key){
+        if(!AvatarRoute.IsMatch(key))return null;
+        return key.EndsWith(".jpg",StringComparison.Ordinal)?"image/jpeg":
+            key.EndsWith(".gif",StringComparison.Ordinal)?"image/gif":"image/png";
+    }
+    internal static Task<AssetFetchResult> FetchAssetPng(string url,CancellationToken token,int timeoutMs=15000)=>
+        FetchImage(url,"image/png",524288,token,timeoutMs);
+
+    internal static Task<AssetFetchResult> FetchAvatar(string api,string key,CancellationToken token){
+        string mime=AvatarMime(key);
+        if(mime==null)return Task.FromResult(new AssetFetchResult(null,false));
+        return FetchImage(api.TrimEnd('/')+"/"+key,mime,2*1024*1024,token,15000);
+    }
+    static bool ImageSignature(byte[] data,string mime){
+        if(mime=="image/gif")return data.Length>=13&&
+            (Encoding.ASCII.GetString(data,0,6)=="GIF87a"||Encoding.ASCII.GetString(data,0,6)=="GIF89a");
+        if(mime=="image/jpeg")return data.Length>=3&&data[0]==0xff&&data[1]==0xd8&&data[2]==0xff;
+        return data.Length>=24&&data[0]==0x89&&data[1]==0x50&&data[2]==0x4E&&data[3]==0x47&&
+            data[4]==0x0D&&data[5]==0x0A&&data[6]==0x1A&&data[7]==0x0A;
+    }
+    static async Task<AssetFetchResult> FetchImage(string url,string mime,int limit,CancellationToken token,int timeoutMs){
         try{
             using var cts=CancellationTokenSource.CreateLinkedTokenSource(token);
             cts.CancelAfter(timeoutMs);
             using var res=await Network.Http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,cts.Token).ConfigureAwait(false);
             if(res.StatusCode==HttpStatusCode.NotFound)return new AssetFetchResult(null,true);
             if(res.StatusCode!=HttpStatusCode.OK)return new AssetFetchResult(null,false);
-            if(res.Content.Headers.ContentLength>524288)return new AssetFetchResult(null,false);
+            if(res.Content.Headers.ContentLength>limit)return new AssetFetchResult(null,false);
             using var stream=await res.Content.ReadAsStreamAsync().ConfigureAwait(false);
             using var reg=cts.Token.Register(stream.Dispose);
             using var mem=new MemoryStream();
             byte[] buf=new byte[16384];int n;
             while((n=await stream.ReadAsync(buf,0,buf.Length,cts.Token).ConfigureAwait(false))>0){
-                if(mem.Length+n>524288)return new AssetFetchResult(null,false);
+                if(mem.Length+n>limit)return new AssetFetchResult(null,false);
                 mem.Write(buf,0,n);
             }
             var data=mem.ToArray();
-            if(data.Length<24||data[0]!=0x89||data[1]!=0x50||data[2]!=0x4E||data[3]!=0x47)
+            if(!ImageSignature(data,mime))
                 return new AssetFetchResult(null,false);
             return new AssetFetchResult(data,true);
         }catch{

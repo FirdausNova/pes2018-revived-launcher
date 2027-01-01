@@ -16,7 +16,7 @@ For a deployment checklist, player configuration and connectivity tests, see the
 | `portal` | `http://127.0.0.1:4321` | Astro web portal. Opens `/id/account/` in the browser |
 | `webApi` | `http://127.0.0.1:8080/api/web/v1` | Base for `/status`, `/rankings`, `/results`, `/lobbies`, `/auth/code` and `/auth/link/*`. Also supplies default news and version URLs when those settings are empty. |
 | `news` | `http://127.0.0.1:8080/api/web/v1/changelog` | Changelog and announcements feed URL |
-| `community` | `http://127.0.0.1:8080/api/web/v1` | Base URL for community feeds & PNG assets (`/live`, `/leaderboards`, `/competitions`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`). Empty string disables those sections in the UI |
+| `community` | `http://127.0.0.1:8080/api/web/v1` | Base URL for community feeds and image assets (`/live`, `/leaderboards`, `/competitions`, `/myclub/pvp`, `/myclub/vscom`, `/assets/*`). Empty string disables those sections in the UI |
 | `launcherVersion` | `http://127.0.0.1:8080/api/web/v1/launcher` | Launcher version policy and EXE update metadata |
 | `manifest` | `http://127.0.0.1:8080/dlc/patch_manifest.json` | CPK patch catalog |
 | `requireCatalogForOnline` | `false` | When `true`, online Play requires a successfully fetched catalog for the session |
@@ -52,6 +52,7 @@ All paths are relative to `community` unless marked as a full URL or game server
 | `GET /api/web/v1/myclub/pvp` | [PvP](examples/myclub/pvp.json) | myClub PvP rankings (`{"ok": true, "items": [...]}`) | Served by `pes18_server/http_web_api.py` |
 | `GET /api/web/v1/myclub/vscom` | [VS COM](examples/myclub/vscom.json) | myClub VS COM rankings (`{"ok": true, "items": [...]}`) | Served by `pes18_server/http_web_api.py` |
 | `GET /api/web/v1/assets/(club\|player)/<id>.png` | PNG | Club crests & player portraits from local CPK files | Served by `pes18_server/http_web_api.py` |
+| `GET /api/web/v1/assets/avatar/<32-hex>.<ext>` | PNG, JPEG or GIF | Optional account profile picture | 2 MiB maximum |
 
 ### HTTP rules
 
@@ -150,6 +151,8 @@ An assist belongs to its goal and never adds a separate timeline entry or change
 The UI opens details only for results with at least one valid goal. Missing, empty or unusable events leave a plain result row. Goals are ordered by minute, then added time, preserving feed order for ties. The recorded `score` remains authoritative. If either team's goal count differs from its score, a small “Goal details are incomplete” notice appears. Shootout totals never count toward this comparison. The launcher never generates missing events.
 
 ### Rankings
+
+Account rows in `rankings` and the `active`, `goals` and `defence` metrics in `leaderboards` may include `avatarUrl`, for example `/api/web/v1/assets/avatar/0123456789abcdef0123456789abcdef.gif`. The launcher requests only the validated asset path through its internal image handler, using `community` or falling back to `webApi` when community feeds are disabled. The extension must be `.png`, `.jpg` or `.gif` and match the file signature. Missing or unreadable images leave the account initial visible. GIFs show their first frame until hovered or focused and remain still when reduced motion is enabled. Club crests and footballer portraits retain their separate 512 KiB PNG limit.
 
 **`rankings`** uses `rank`, `player`, `division` (1–12), `points`, and `rating`. The launcher displays rows in server-provided rank order; use a deterministic tie-breaker.
 

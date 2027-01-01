@@ -63,6 +63,33 @@ function assetSrc(url,kind,id){
  const m=typeof url==='string'&&url.match(/assets\/(club|player)\/([0-9]{1,7})\.png$/);
  return m?'assets/'+m[1]+'/'+m[2]+'.png':'';
 }
+function profileBadge(name,url){
+ const match=typeof url==='string'&&url.match(/^(?:\/api\/web\/v1\/|\/)?(assets\/avatar\/[0-9a-fA-F]{32}\.(png|jpg|gif))$/);
+ const initial=Array.from(String(name||'').trim())[0]||'';
+ return '<span class="badge18 profile18" aria-hidden="true">'+h(initial)+
+  (match?'<img alt="" loading="lazy" class="profilePhoto" src="'+h(match[1])+'">':'')+'</span>';
+}
+panel.addEventListener('load',e=>{
+ const img=e.target;
+ if(!img.matches('img.profilePhoto'))return;
+ const slot=img.parentElement;
+ if(img.src.endsWith('.gif')){
+  // Canvas draws the GIF's default frame even if another row is playing it.
+  const still=document.createElement('canvas');
+  still.width=still.height=64;
+  const ctx=still.getContext('2d');
+  if(!ctx)return;
+  const w=img.naturalWidth,h=img.naturalHeight,size=Math.min(w,h);
+  ctx.drawImage(img,(w-size)/2,(h-size)/2,size,size,0,0,64,64);
+  slot.append(still);
+  slot.classList.add('gif18');
+  slot.removeAttribute('aria-hidden');
+  slot.setAttribute('role','img');
+  slot.setAttribute('aria-label',slot.nextElementSibling.textContent);
+  slot.tabIndex=0;
+ }
+ slot.classList.add('loaded18');
+},true);
 function badge(name,src,isCrest=false){
  return '<span class="badge18'+(isCrest?' crest18':'')+'">'+h(String(name||'').slice(0,1))+(src?'<img class="avatar18" src="'+h(src)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</span>';
 }
@@ -147,7 +174,7 @@ function board(){
    const isCrest=metric==='teams',isFace=metric==='scorers'||metric==='assists';
    const src=isCrest?assetSrc(x.image,'club',x.teamId):isFace?assetSrc(x.image,'player',x.playerId):'';
    const detail=isCrest&&/^\s*ID\s+\d+\s*$/i.test(x.detail)?'':x.detail;
-   return '<div class="mini18"><span class="rankno">'+(i+1)+'</span>'+badge(x.name,src,isCrest)+'<span class="who18">'+h(x.name)+(detail?'<small>'+h(detail)+'</small>':'')+'</span><b>'+x.value+'</b></div>';
+   return '<div class="mini18"><span class="rankno">'+(i+1)+'</span>'+(isCrest||isFace?badge(x.name,src,isCrest):profileBadge(x.name,x.avatarUrl))+'<span class="who18">'+h(x.name)+(detail?'<small>'+h(detail)+'</small>':'')+'</span><b>'+x.value+'</b></div>';
   }).join('')||empty('leaderboards')
  };
  const srv=feed.status?.[0];
@@ -184,7 +211,7 @@ function ranking(){
  out+=list.length?'<table class="stand"><thead><tr><th>#</th>'+cols.map(x=>'<th>'+tr(x)+'</th>').join('')+'</tr></thead><tbody>'+list.map((x,i)=>{
   if(div){
    const csrc=assetSrc(x.clubImage,'club',x.teamId);
-   return '<tr><td>'+h(x.rank)+'</td><td>'+cellWithIcon(x.player,csrc,false)+'</td><td>'+h('D'+x.division)+'</td><td>'+h(x.points)+'</td></tr>';
+   return '<tr><td>'+h(x.rank)+'</td><td><span class="cell18">'+profileBadge(x.player,x.avatarUrl)+'<span>'+cellWithIcon(x.player,csrc,false)+'</span></span></td><td>'+h('D'+x.division)+'</td><td>'+h(x.points)+'</td></tr>';
   }
   const cat=clubCats[s.rank],isFace=cat==='scorers'||cat==='assists',isClub=cat==='teamGoals';
   const mainSrc=isFace?assetSrc(x.image,'player',x.playerId):isClub?assetSrc(x.image,'club',x.teamId):'';
