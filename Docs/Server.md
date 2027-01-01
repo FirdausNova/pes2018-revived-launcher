@@ -17,7 +17,7 @@ Use an IPv4 address reachable by players. For a LAN, use the server's LAN addres
 | STUN | UDP 3478 | Respond to STUN Binding requests. The Network tab reports the result. |
 | GameRelay | UDP 15000 | Match the relay port to the game server. The launcher displays the configured port without testing it. |
 | Web API | `https://api.example.org` | Serve version policy, feeds and optional login under `/api/web/v1`. The example also serves patches under `/dlc/`. |
-| Web portal | `https://play.example.org` | Serve `/id/account/` and `/id/rankings/` for the system browser. |
+| Web portal | `https://play.example.org` | Serve `/id/account/` for the system browser. |
 
 Match the firewall and any router port forwarding to the services you actually run. Use the correct transport for each port. With an HTTPS reverse proxy, route the API and portal hostnames to their respective services. Keep the separate HTTP health route reachable by IP.
 
@@ -37,7 +37,7 @@ Credits.txt
 |---|---|---|
 | `203.0.113.10` | `server` | Game server IPv4 only, without a hostname, scheme, port or path |
 | `8080`, `10000`, `3478`, `15000` | `httpPort`, `gatePort`, `stunPort`, `relayPort` | Player-facing ports as integers from 1 through 65535 |
-| `play.example.org` | `portal` | Portal base URL, without the account or rankings path |
+| `play.example.org` | `portal` | Portal base URL, without the account path |
 | `api.example.org` | `webApi`, `news`, `community`, `launcherVersion`, `manifest` | Replace every occurrence. Include a nonstandard port in each URL if needed. |
 
 **Changing only `server` leaves explicit URLs unchanged.** On a player's machine, `127.0.0.1` points back to that player. The following rules help when services are split across machines.

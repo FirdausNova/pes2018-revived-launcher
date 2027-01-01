@@ -452,8 +452,6 @@ internal partial class Shell: Form {
                     File.WriteAllText(credits,Program.Read("Credits.txt"),Encoding.UTF8);
                     Process.Start(new ProcessStartInfo(credits){UseShellExecute=true});break;
                 case "account":await OpenAccount();break;
-                case "rankings":
-                    Process.Start(new ProcessStartInfo(cfg.portal.TrimEnd('/')+"/id/"+command+"/"){UseShellExecute=true});break;
                 case "play":case "offline":
                     launching=true;
                     try{await Launch(command=="play");}

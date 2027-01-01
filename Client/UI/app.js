@@ -191,7 +191,7 @@ function ranking(){
   const subSrc=isFace||cat==='wins'?assetSrc(x.clubImage,'club',x.teamId):'';
   return '<tr><td>'+h(i+1)+'</td><td>'+cellWithIcon(x.name,mainSrc,isFace)+'</td><td>'+cellWithIcon(x.detail,subSrc,false)+'</td><td>'+h(x.value)+'</td></tr>';
  }).join('')+'</tbody></table>':empty(k);
- return out+btn('rankings',tr('Klasemen lengkap')+' ↗')
+ return out;
 }
 function matchCrest(src){
  return '<span class="crestSlot">'+(src?'<img class="ico18" src="'+h(src)+'" alt="">':'')+'</span>';
@@ -333,7 +333,7 @@ function settings(){
  return row('PES 2018',h(game.folder||tr('Belum dipilih')),btn('folder',tr(game.found?'Ganti folder':'Pilih folder')))+
  row(tr('Bahasa'),'','<select aria-label="Language" id="language">'+['Indonesia','English','Español','Português','Български','العربية'].map((l,i)=>'<option value="'+langCodes[i]+'" '+(lang===langCodes[i]?'selected':'')+'>'+l+'</option>').join('')+'</select>')+
  row('HOSTS',h(game.ip),game.backup?btn('disconnect','Disconnect'):status?.routes===8?tr('Terpasang'):btn('connect','Connect','primary',!game.found))+
- row(tr('Portal pemain'),'',btn('account',tr('Profil')+' ↗')+' '+btn('rankings',tr('Peringkat')+' ↗'))+
+ row(tr('Portal pemain'),'',btn('account',tr('Profil')+' ↗'))+
  row('Revived Connect','1.3.0 · PC x64'+(release?.cached?' · '+tr('Data tersimpan'):'')+(release&&!release.known?' · '+tr('Versi belum terverifikasi'):''),'<div class="group">'+(release?.newer?btn('upgrade','Update '+h(release.latest),'primary',!!progress&&!suspended()):btn('version',tr('Cek lagi')))+btn('credits',tr('Kredit'))+'</div>')
 }
 function network(){
@@ -345,7 +345,7 @@ function network(){
 }
 function articles(){
  return (news().map(x=>'<details class="article"><summary><small>'+h(x.category)+'</small> '+h(text(x.title))+'</summary><p>'+h(text(x.body)||text(x.summary))+'</p></details>').join('')||empty('news','Belum ada berita'))+
- '<div class="group">'+btn('account',tr('Profil')+' ↗')+btn('rankings',tr('Peringkat')+' ↗')+'</div>'
+ '<div class="group">'+btn('account',tr('Profil')+' ↗')+'</div>'
 }
 const pages=[home,matches,ranking,network,settings,packs,board,articles];
 function draw(){
