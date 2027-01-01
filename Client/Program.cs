@@ -125,7 +125,8 @@ internal partial class Shell: Form {
             w.WebResourceRequested+=async (o,a)=>{
                 var url=a.Request.Uri;
                 var key=url.StartsWith(Root,StringComparison.Ordinal)?url.Substring(Root.Length):"";
-                if(AssetRoute.IsMatch(key)){
+                string avatarMime=WebApi.AvatarMime(key);
+                if(avatarMime!=null||AssetRoute.IsMatch(key)){
                     if(assetCache.TryGetValue(key,out byte[] hit)){
                         a.Response=hit==null?env.CreateWebResourceResponse(null,404,"Not Found","Cache-Control: no-store"):
                             env.CreateWebResourceResponse(new MemoryStream(hit),200,"OK","Content-Type: image/png\r\nCache-Control: public, max-age=86400");
@@ -133,12 +134,13 @@ internal partial class Shell: Form {
                     }
                     var deferral=a.GetDeferral();
                     try{
-                        var fetched=await FetchAssetPng(key);
+                        var fetched=await FetchAsset(key,avatarMime!=null);
                         if(fetched.Bytes!=null){
-                            if(assetCache.Count<512)assetCache[key]=fetched.Bytes;
-                            a.Response=env.CreateWebResourceResponse(new MemoryStream(fetched.Bytes),200,"OK","Content-Type: image/png\r\nCache-Control: public, max-age=86400");
+                            // Let the browser cache larger avatars instead of retaining up to 1 GiB here.
+                            if(avatarMime==null&&assetCache.Count<512)assetCache[key]=fetched.Bytes;
+                            a.Response=env.CreateWebResourceResponse(new MemoryStream(fetched.Bytes),200,"OK","Content-Type: "+(avatarMime??"image/png")+"\r\nX-Content-Type-Options: nosniff\r\nCache-Control: public, max-age=86400");
                         }else if(fetched.CacheNegative){
-                            if(assetCache.Count<512)assetCache[key]=null;
+                            if(avatarMime==null&&assetCache.Count<512)assetCache[key]=null;
                             a.Response=env.CreateWebResourceResponse(null,404,"Not Found","Cache-Control: no-store");
                         }else{
                             a.Response=env.CreateWebResourceResponse(null,503,"Service Unavailable","Cache-Control: no-store");
@@ -280,9 +282,10 @@ internal partial class Shell: Form {
         }catch(Exception ex){File.WriteAllText(Path.Combine(Program.Data,"fatal.txt"),ex.ToString());Environment.ExitCode=1;}
         finally{Close();}
     }
-    Task<AssetFetchResult> FetchAssetPng(string key){
+    Task<AssetFetchResult> FetchAsset(string key,bool avatar){
         string assetBase=cfg.HasCommunity?cfg.community:cfg.webApi;
         if(string.IsNullOrWhiteSpace(assetBase))return Task.FromResult(new AssetFetchResult(null,false));
+        if(avatar)return WebApi.FetchAvatar(assetBase,key,lifetime.Token);
         return WebApi.FetchAssetPng(assetBase.TrimEnd('/')+"/"+key,lifetime.Token,15000);
     }
     void Send(string kind,object data){

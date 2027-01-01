@@ -148,6 +148,14 @@
 #r18ux .pair18 b{background:#253c4b;border-radius:4px}
 #r18ux .live18 b{color:var(--accent18)}
 #r18ux .badge18{background:#344859;color:#eaf1f4;font:12px RText;position:relative;overflow:hidden;flex-shrink:0}
+#r18ux .profile18 :is(img,canvas){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#344859}
+#r18ux .profile18 img{visibility:hidden}
+#r18ux .profile18.loaded18:not(.gif18) img{visibility:visible}
+#r18ux .gif18:focus-visible{outline:2px solid var(--accent18);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){
+ #r18ux .gif18:is(:hover,:focus) img{visibility:visible}
+ #r18ux .gif18:is(:hover,:focus) canvas{visibility:hidden}
+}
 #r18ux .badge18.crest18{background:#1b3140;border-radius:6px}
 #r18ux .badge18 img.avatar18{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;background:#1b3140}
 #r18ux .badge18.crest18 img.avatar18{object-fit:contain;padding:2px}
